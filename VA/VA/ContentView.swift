@@ -516,6 +516,7 @@ struct HomeView: View {
       }
     }
     .padding()
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .onAppear { showBar() }
     // Focus inside the bar holds it open: cancel the hide countdown. Leaving the
     // bar restarts the countdown.
