@@ -15,7 +15,8 @@ zuid: 07XCPi48dZwClhKq4DcIvX
 
 ## Overview
 
-`LLMConfig` is deprecated. Its replacement is `LLMProvider`, which matches pi's vocabulary: pi calls a configured endpoint a "provider," not a "server."
+An `LLMProvider` provides an `LLMModel` collection for assitant use.
+Apple Foundation models are supported directly as are local LLMs available through servers such as oMLX.
 
 ### LLMProvider
 

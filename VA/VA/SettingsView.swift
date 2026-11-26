@@ -25,7 +25,6 @@ private let vstackLPadding: CGFloat = 20
 
 /// The accordion sections in the Settings dialog. At most one is open at a time.
 enum SettingsSection: Hashable {
-  case llm
   case providers
   case listening
   case speaking
@@ -37,18 +36,14 @@ struct SettingsView: View {
   @AppStorage(UserDefaultsSettings.voiceIdentifierKey) private var voiceID = ""
   @AppStorage(UserDefaultsSettings.ambientWakeDbKey) private var ambientWakeDb = UserDefaultsSettings.defaultAmbientWakeDb
   @AppStorage(UserDefaultsSettings.listenTimeoutKey) private var listenTimeout = UserDefaultsSettings.defaultListenTimeout
-  @AppStorage(LLMConfigStore.activeKey) private var activeLLMZUID = ""
   @State private var previewer = VoicePreviewer()
-  /// The saved LLM configs, loaded when the screen appears and after the config sheet closes.
-  @State private var llmConfigs: [String: LLMConfig] = [:]
-  @State private var showingLLMs = false
   @AppStorage(LLMProviderStore.defaultProviderKey) private var defaultProviderID = ""
   @AppStorage(LLMProviderStore.defaultModelKey) private var defaultModelID = ""
   /// The saved LLM providers, loaded when the screen appears and after the provider sheet closes.
   @State private var providers: [LLMProvider] = []
   @State private var showingProviders = false
   /// The one accordion section that is open, or nil when all are closed.
-  @State private var openSection: SettingsSection? = .llm
+  @State private var openSection: SettingsSection? = .providers
 
   /// The provider the pickers show: the stored default when it still exists, otherwise the first provider.
   private var currentProvider: LLMProvider? {
@@ -74,20 +69,6 @@ struct SettingsView: View {
     Binding(
       get: { currentModelID },
       set: { defaultModelID = $0 })
-  }
-
-  /// The collection the Settings picker reads: the saved configs plus the stored choice.
-  private var llmCollection: LLMConfigCollection {
-    LLMConfigCollection(
-      configs: llmConfigs,
-      activeLLMZUID: activeLLMZUID.isEmpty ? nil : activeLLMZUID)
-  }
-
-  /// Picker selection. Shows the config that actually applies, so a stale choice never looks selected.
-  private var activeSelection: Binding<String> {
-    Binding(
-      get: { llmCollection.activeConfig?.zuid ?? "" },
-      set: { activeLLMZUID = $0 })
   }
 
   /// The listen timeout as minutes, for the slider. Stored in seconds.
@@ -130,41 +111,6 @@ struct SettingsView: View {
       NavigationStack {
         Form {
           Section {
-            DisclosureGroup(
-              isExpanded: expanded(.llm),
-              content: {
-                VStack(alignment: .leading, spacing: vstackSpacing) {
-                  HStack {
-                    if llmConfigs.isEmpty {
-                      Text("No LLM configured")
-                        .foregroundStyle(.secondary)
-                    } else {
-                      Picker("Active LLM", selection: activeSelection) {
-                        ForEach(llmConfigs.values.sorted { $0.zuid < $1.zuid }) { config in
-                          Text(config.name).tag(config.zuid)
-                        }
-                      }
-                    }
-                    Button {
-                      showingLLMs = true
-                    } label: {
-                      Image(systemName: "pencil")
-                        .font(.title2)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
-                        .accessibilityLabel("Add or edit LLM")
-                    }
-                    .buttonStyle(.plain)
-                  } // HStack
-                } // VStack
-                .padding(.leading, vstackLPadding)
-              }, // conent
-              label: {
-                HStack {
-                Label("Inference", systemImage: "puzzlepiece.extension")
-                }
-              } // label
-            ) // DisclosureGroupo
             DisclosureGroup(
               isExpanded: expanded(.providers),
               content: {
@@ -284,7 +230,6 @@ struct SettingsView: View {
         .scrollContentBackground(.hidden)
         .listRowBackground(Color.clear)
         .onAppear {
-          llmConfigs = LLMConfigStore.load()
           providers = LLMProviderStore.load()
           VALogger.log.info("settings appeared defaultProvider=\(defaultProviderID) defaultModel=\(defaultModelID) providers=\(providers.count)")
         }
@@ -305,9 +250,6 @@ struct SettingsView: View {
           providers = LLMProviderStore.load()
         }) {
           LLMProviderSheet()
-        }
-        .sheet(isPresented: $showingLLMs, onDismiss: { llmConfigs = LLMConfigStore.load() }) {
-          LLMConfigSheet()
         }
         .onChange(of: voiceID) { _, identifier in
           // Play a sample in the newly selected voice.
