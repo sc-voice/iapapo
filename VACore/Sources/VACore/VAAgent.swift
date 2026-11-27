@@ -15,7 +15,7 @@ public final class VAAgent {
   /// The primary input stream, created with the agent. `send` yields into it.
   private let inputStream: VAEventStream
   private let inputContinuation: VAEventStream.Continuation
-  /// Whether the mic can be used. Without it, enabling goes to listening, not idle.
+  /// Whether the mic can be used. Without it, enabling goes to idle.
   private var micAvailable = true
   /// Read on each start of the listen timeout, so Settings changes apply at once.
   private let settings: any AppSettings
@@ -82,7 +82,7 @@ public final class VAAgent {
     case .sensed, .enable, .disable:
       if state == .inactive && event.action == .sensed { return [] }
       if state == .inactive && event.action == .enable && !micAvailable {
-        return apply(transition(to: .listening, notify: [.agentEnabled]))
+        return apply(transition(to: .idle, notify: [.agentEnabled]))
       }
       var outputs = apply(transition(from: state, on: event))
       if event.noun == .wakeup {

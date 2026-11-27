@@ -50,10 +50,13 @@ public struct LLMProvider: Codable, Equatable, Hashable, Sendable, Identifiable 
   public var apiKey: String?
   /// pi `models`: models this provider serves. Discovered ids start with `LLMModelDefaults` metadata.
   public var models: [LLMModel]
+  /// The model `send` uses when this provider is the default. Its `id`, from `models`.
+  /// Empty means use the first model (see `resolvedDefaultModel`).
+  public var defaultModel: String
 
   /// Keys written to storage. `apiKey` is deliberately absent.
   enum CodingKeys: String, CodingKey {
-    case zuid, name, baseUrl, api, models
+    case zuid, name, baseUrl, api, models, defaultModel
   }
 
   /// Creates a provider.
@@ -64,13 +67,15 @@ public struct LLMProvider: Codable, Equatable, Hashable, Sendable, Identifiable 
   ///   - api: wire protocol.
   ///   - apiKey: optional bearer key.
   ///   - models: models served by this provider.
+  ///   - defaultModel: the default model's `id`. Empty means the first model.
   public init(
     zuid: ZUID = ZUID.create(),
     name: String = "",
     baseUrl: String,
     api: String,
     apiKey: String? = nil,
-    models: [LLMModel] = []
+    models: [LLMModel] = [],
+    defaultModel: String = ""
   ) {
     self.zuid = zuid
     self.name = name
@@ -78,6 +83,24 @@ public struct LLMProvider: Codable, Equatable, Hashable, Sendable, Identifiable 
     self.api = api
     self.apiKey = apiKey
     self.models = models
+    self.defaultModel = defaultModel
+  }
+
+  /// Reads a saved provider. Saves from before `defaultModel` existed decode with it empty.
+  /// - Parameter decoder: the decoder holding the saved provider.
+  public init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    zuid = try container.decode(ZUID.self, forKey: .zuid)
+    name = try container.decode(String.self, forKey: .name)
+    baseUrl = try container.decode(String.self, forKey: .baseUrl)
+    api = try container.decode(String.self, forKey: .api)
+    models = try container.decode([LLMModel].self, forKey: .models)
+    defaultModel = try container.decodeIfPresent(String.self, forKey: .defaultModel) ?? ""
+  }
+
+  /// The model id to send: `defaultModel` when this provider still serves it, otherwise its first model.
+  public var resolvedDefaultModel: String {
+    model(id: defaultModel)?.id ?? models.first?.id ?? ""
   }
 
   /// The default provider: Apple's on-device Foundation Models, with one fixed model `system`.
@@ -110,17 +133,28 @@ public struct LLMProvider: Codable, Equatable, Hashable, Sendable, Identifiable 
   public func testChat() async throws -> String {
     let model = models.first?.id ?? "system"
     VALogger.log.info("test provider=\(displayName) model=\(model)")
-    let client: any LLMClient
-    if api == "apple-foundation-models" {
-      client = AppleFoundationModelsClient()
-    } else {
-      client = OpenAICompletionsClient(baseUrl: baseUrl, apiKey: apiKey)
-    }
     let messages = [
       LLMMessage(role: .system, content: Self.testSystemInstruction),
       LLMMessage(role: .user, content: Self.testUserQuestion),
     ]
     return try await client.chat(messages, model: model)
+  }
+
+  /// Sends one user prompt through this provider's client.
+  /// - Parameters:
+  ///   - prompt: the user's text, sent as the only message.
+  ///   - model: the model id to request.
+  /// - Returns: the model's reply text.
+  public func send(_ prompt: String, model: String) async throws -> String {
+    try await client.chat([LLMMessage(role: .user, content: prompt)], model: model)
+  }
+
+  /// The client for this provider's `api`: Apple's on-device model, or an OpenAI-compatible server.
+  private var client: any LLMClient {
+    if api == "apple-foundation-models" {
+      return AppleFoundationModelsClient()
+    }
+    return OpenAICompletionsClient(baseUrl: baseUrl, apiKey: apiKey)
   }
 
   /// The name to show: `name` when set, otherwise `id`.

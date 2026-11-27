@@ -56,21 +56,23 @@ final class AudioSessionModel {
   }
 
   /// Applies the VACore session policy for `state` to the shared
-  /// `AVAudioSession`.
-  func apply(_ state: VAState) {
+  /// `AVAudioSession`. The blocking session calls run off the main actor.
+  func apply(_ state: VAState) async {
     let policy = sessionPolicy(for: state)
-    let session = AVAudioSession.sharedInstance()
     do {
       let category = avCategory(for: policy.category)
-      if session.category != category {
-        try session.setCategory(
-          category,
-          mode: .default,
-          options: avOptions(for: policy.category),
+      let options = avOptions(for: policy.category)
+      let wasActive = isActive
+      let active = policy.active
+      let changed = try await Task.detached {
+        try Self.configure(
+          category: category,
+          options: options,
+          active: active,
+          wasActive: wasActive,
         )
-      }
-      if policy.active != isActive {
-        try session.setActive(policy.active)
+      }.value
+      if changed {
         isActive = policy.active
         log
           .info(
@@ -84,6 +86,26 @@ final class AudioSessionModel {
       log.info("session error: \(error.localizedDescription)")
     }
     refresh()
+  }
+
+  /// Sets the category, then activates or deactivates the session when that
+  /// differs from `wasActive`. Returns true when activation changed. Called
+  /// from a detached task so the blocking session calls stay off the main actor.
+  /// The async activate/deactivate API is not implemented on macOS, so this
+  /// uses the synchronous `setActive`.
+  nonisolated private static func configure(
+    category: AVAudioSession.Category,
+    options: AVAudioSession.CategoryOptions,
+    active: Bool,
+    wasActive: Bool,
+  ) throws -> Bool {
+    let session = AVAudioSession.sharedInstance()
+    if session.category != category {
+      try session.setCategory(category, mode: .default, options: options)
+    }
+    guard active != wasActive else { return false }
+    try session.setActive(active)
+    return true
   }
 
   /// Maps a VACore category to its `AVAudioSession` equivalent.

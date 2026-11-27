@@ -53,6 +53,12 @@ struct LLMProviderSheet: View {
         }
         ToolbarItem(placement: .primaryAction) {
           Button {
+            // With no providers, the first one added is Apple Foundation Models.
+            if providers.isEmpty {
+              LLMProviderStore.save([.appleFoundationModels])
+              providers = LLMProviderStore.load()
+              return
+            }
             isNew = true
             let zuid = ZUID.create()
             editing = LLMProvider(
@@ -246,6 +252,9 @@ struct LLMProviderEditor: View {
   /// Writes the draft into the saved list, then sets defaults if this provider is the first one.
   private func persist() {
     var all = LLMProviderStore.load()
+    if draft.defaultModel.isEmpty, let first = draft.models.first {
+      draft.defaultModel = first.id
+    }
     if let index = all.firstIndex(where: { $0.id == draft.id }) {
       all[index] = draft
     } else {
@@ -289,8 +298,8 @@ struct LLMProviderEditor: View {
         testResult = reply
         voiceSpeaker.say(reply)
       } catch {
-        testResult = "Error: \(error)"
-        voiceSpeaker.say("Error: \(error)")
+        testResult = "Error: \(error.localizedDescription)"
+        voiceSpeaker.say("Error: \(error.localizedDescription)")
       }
       testing = false
     }

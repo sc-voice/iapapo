@@ -32,6 +32,16 @@ public enum LLMClientError: Error, Equatable {
   case malformedResponse
   /// The base URL cannot be used to build the endpoint URL.
   case invalidBaseURL
+  /// Apple's on-device model cannot be used now. The associated text says what the user can do.
+  case appleModelUnavailable(String)
+}
+
+extension LLMClientError: LocalizedError {
+  /// The text to show for `appleModelUnavailable`. Other cases keep the system's description.
+  public var errorDescription: String? {
+    if case .appleModelUnavailable(let message) = self { return message }
+    return nil
+  }
 }
 
 /// A chat backend, such as Apple's on-device model or an OpenAI-compatible server.

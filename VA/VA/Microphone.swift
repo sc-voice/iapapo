@@ -26,6 +26,10 @@ final class Microphone {
   private let engine = AVAudioEngine()
   private let log: EventLog
   private let session: AudioSessionModel
+  /// Hands tap buffers to `bufferTask`. Sendable, so the tap captures no `self`.
+  private var bufferContinuation: AsyncStream<AVReadOnlyAudioPCMBuffer>.Continuation?
+  /// Copies each buffer and delivers it on the main actor, in capture order.
+  private var bufferTask: Task<Void, Never>?
 
   init(log: EventLog, session: AudioSessionModel) {
     self.log = log
@@ -55,6 +59,10 @@ final class Microphone {
     wanted = false
     guard isOn else { return }
     engine.inputNode.removeTap(onBus: 0)
+    bufferContinuation?.finish()
+    bufferContinuation = nil
+    bufferTask?.cancel()
+    bufferTask = nil
     engine.stop()
     isOn = false
     level = -160
@@ -92,18 +100,26 @@ final class Microphone {
       return
     }
     let input = engine.inputNode
-    input.installTap(
-      onBus: 0,
-      bufferSize: 1024,
-      format: input.outputFormat(forBus: 0),
-    ) { [weak self] buffer, _ in
-      let dB = Microphone.decibels(of: buffer)
-      Task { @MainActor in
-        self?.publish(dB)
-        self?.onBuffer?(buffer)
-      }
-    }
     do {
+      // The audio thread yields read-only buffers into a Sendable stream. The
+      // main-actor task copies each one and does the level and delivery work.
+      let (stream, continuation) = AsyncStream.makeStream(of: AVReadOnlyAudioPCMBuffer.self)
+      bufferContinuation = continuation
+      bufferTask = Task { [weak self] in
+        for await readOnly in stream {
+          let buffer = AVAudioPCMBuffer(copying: readOnly)
+          let dB = Microphone.decibels(of: buffer)
+          self?.publish(dB)
+          self?.onBuffer?(buffer)
+        }
+      }
+      try input.installAudioTap(
+        onBus: 0,
+        bufferSize: 1024,
+        format: input.outputFormat(forBus: 0),
+      ) { readOnly, _ in
+        continuation.yield(readOnly)
+      }
       try engine.start()
       isOn = true
       log.info("microphone on")

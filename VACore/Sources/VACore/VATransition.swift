@@ -60,10 +60,12 @@ private func entryNotification(for state: VAState) -> VANoun? {
 
 /// One row of the transition table: in `from`, an event with `action` and `noun`
 /// enters `to`, with the `notify` and `before` lists `transition(to:)` takes.
+/// A nil `action` or `noun` makes a display-only row: `reachable(from:)` lists
+/// its `to`, but no event routes through it.
 struct TransitionRow: Sendable {
   let from: VAState
-  let action: VAAction
-  let noun: VANoun
+  let action: VAAction?
+  let noun: VANoun?
   let to: VAState
   var notify: [VANoun]?
   var before: [Effect] = []
@@ -72,7 +74,8 @@ struct TransitionRow: Sendable {
 /// The transition table, following the article. Row order within a state is the
 /// order `reachable(from:)` returns its targets.
 private let transitionTable: [TransitionRow] = [
-  TransitionRow(from: .inactive, action: .enable, noun: .voiceAgent, to: .listening, notify: [.agentEnabled]),
+  TransitionRow(from: .inactive, action: .enable, noun: .voiceAgent, to: .idle, notify: [.agentEnabled]),
+  TransitionRow(from: .inactive, action: nil, noun: nil, to: .listening, notify: [.agentEnabled]),
   TransitionRow(from: .idle, action: .sensed, noun: .wakeup, to: .listening, notify: [.wakeWordHeard]),
   TransitionRow(from: .idle, action: .disable, noun: .voiceAgent, to: .inactive),
   TransitionRow(from: .listening, action: .sensed, noun: .invalidPrompt, to: .speaking, notify: [.clarifyRequested, .speakingStarted]),

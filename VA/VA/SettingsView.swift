@@ -21,7 +21,7 @@ final class VoicePreviewer {
 
 /// Vertical spacing inside each accordion section, shared so the sections line up.
 private let vstackSpacing: CGFloat = 8
-private let vstackLPadding: CGFloat = 20
+private let vstackLPadding: CGFloat = 2
 
 /// The accordion sections in the Settings dialog. At most one is open at a time.
 enum SettingsSection: Hashable {
@@ -38,37 +38,43 @@ struct SettingsView: View {
   @AppStorage(UserDefaultsSettings.listenTimeoutKey) private var listenTimeout = UserDefaultsSettings.defaultListenTimeout
   @State private var previewer = VoicePreviewer()
   @AppStorage(LLMProviderStore.defaultProviderKey) private var defaultProviderID = ""
-  @AppStorage(LLMProviderStore.defaultModelKey) private var defaultModelID = ""
+  /// The provider that writes summaries. Defaults to Apple Foundation Models.
+  @AppStorage(LLMProviderStore.summaryProviderKey) private var summaryProviderID = LLMProvider.appleFoundationModels.id
+  @AppStorage(UserDefaultsSettings.speakSummaryKey) private var speakSummary = true
   /// The saved LLM providers, loaded when the screen appears and after the provider sheet closes.
   @State private var providers: [LLMProvider] = []
   @State private var showingProviders = false
   /// The one accordion section that is open, or nil when all are closed.
   @State private var openSection: SettingsSection? = .providers
+  /// The credited sources shown under Other → Credits, read once from `attribution.json`.
+  @State private var credits: [Attribution] = Attribution.load()
 
   /// The provider the pickers show: the stored default when it still exists, otherwise the first provider.
   private var currentProvider: LLMProvider? {
     providers.first { $0.id == defaultProviderID } ?? providers.first
   }
 
-  /// The model the picker shows: the stored default when the provider still serves it, otherwise its first model.
+  /// The model the picker shows: the current provider's default model.
   private var currentModelID: String {
-    currentProvider?.model(id: defaultModelID)?.id ?? currentProvider?.models.first?.id ?? ""
+    currentProvider?.resolvedDefaultModel ?? ""
   }
 
-  /// Picking a provider also resets the model to that provider's first model.
+  /// Picking a provider makes it the default. Each provider keeps its own default model.
   private var defaultProviderBinding: Binding<String> {
     Binding(
       get: { currentProvider?.id ?? "" },
-      set: { newID in
-        defaultProviderID = newID
-        defaultModelID = providers.first { $0.id == newID }?.models.first?.id ?? ""
-      })
+      set: { newID in defaultProviderID = newID })
   }
 
+  /// Sets the current provider's default model and saves the provider list.
   private var defaultModelBinding: Binding<String> {
     Binding(
       get: { currentModelID },
-      set: { defaultModelID = $0 })
+      set: { newModel in
+        guard let index = providers.firstIndex(where: { $0.id == currentProvider?.id }) else { return }
+        providers[index].defaultModel = newModel
+        LLMProviderStore.save(providers)
+      })
   }
 
   /// The listen timeout as minutes, for the slider. Stored in seconds.
@@ -115,7 +121,8 @@ struct SettingsView: View {
               isExpanded: expanded(.providers),
               content: {
                 // Each child is its own Form row, so the button is not sharing a hit area with a picker.
-                Group {
+                //Group {
+                VStack(alignment: .leading, spacing: vstackSpacing) {
                   if providers.isEmpty {
                     Text("No providers yet. A provider is a server, such as oMLX or LM Studio, and the models it serves.")
                       .font(.footnote)
@@ -140,6 +147,11 @@ struct SettingsView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     }
+                    Picker("Summary provider", selection: $summaryProviderID) {
+                      ForEach(providers) { provider in
+                        Text(provider.displayName).tag(provider.id)
+                      }
+                    }
                     Button("Manage providers") {
                       VALogger.log.info("manage providers tapped")
                       guard !showingProviders else {
@@ -149,10 +161,12 @@ struct SettingsView: View {
                       showingProviders = true
                     }
                   }
-                }
+                } // VStack
+                .padding(.leading, vstackLPadding)
               }, // content
               label: {
                 Label("LLM Providers", systemImage: "server.rack")
+                  .foregroundStyle(openSection == .providers ? Color.blue : Color.primary)
               } // label
             ) // DisclosureGroup
             DisclosureGroup(
@@ -183,7 +197,8 @@ struct SettingsView: View {
                 .padding(.leading, vstackLPadding)
               }, // content
               label: { 
-                Label("Agent: Listening", systemImage: "ear") 
+                Label("Agent: Listening", systemImage: "ear")
+                  .foregroundStyle(openSection == .listening ? Color.blue : Color.primary)
               }
             ) // DisclosureGroup 
             DisclosureGroup(
@@ -199,11 +214,13 @@ struct SettingsView: View {
                       }
                     }
                   }
+                  Toggle("Speak summary", isOn: $speakSummary)
                 } // VStack
                 .padding(.leading, vstackLPadding)
               }, // content
               label : {
-                Label("Agent: Speaking", systemImage: "character.bubble") 
+                Label("Agent: Speaking", systemImage: "character.bubble")
+                  .foregroundStyle(openSection == .speaking ? Color.blue : Color.primary)
               } // label
             ) // DisclosureGroup
             DisclosureGroup(
@@ -211,9 +228,9 @@ struct SettingsView: View {
               content: {
                 VStack(alignment: .leading, spacing: vstackSpacing) {
                   Section {
-                    Text("Home background: a night forest with a tent under stars. Rawpixel, CC0.")
-                      .font(.footnote)
-                      .foregroundStyle(.secondary)
+                    ForEach(credits) { entry in
+                      AttributionRow(entry: entry)
+                    }
                   } header: {
                     Text("Credits")
                   }
@@ -221,7 +238,8 @@ struct SettingsView: View {
                 .padding(.leading, vstackLPadding)
               }, // content
               label: {
-                Label("Other", systemImage: "document") 
+                Label("Other", systemImage: "document")
+                  .foregroundStyle(openSection == .other ? Color.blue : Color.primary)
               }
             ) // DisclosureGroup
           }
@@ -231,7 +249,7 @@ struct SettingsView: View {
         .listRowBackground(Color.clear)
         .onAppear {
           providers = LLMProviderStore.load()
-          VALogger.log.info("settings appeared defaultProvider=\(defaultProviderID) defaultModel=\(defaultModelID) providers=\(providers.count)")
+          VALogger.log.info("settings appeared defaultProvider=\(defaultProviderID) providers=\(providers.count)")
         }
         .onChange(of: showingProviders) { _, value in
           VALogger.log.info("state showingProviders=\(value)")
@@ -241,9 +259,6 @@ struct SettingsView: View {
         }
         .onChange(of: defaultProviderID) { _, value in
           VALogger.log.info("state defaultProvider=\(value)")
-        }
-        .onChange(of: defaultModelID) { _, value in
-          VALogger.log.info("state defaultModel=\(value)")
         }
         .sheet(isPresented: $showingProviders, onDismiss: {
           VALogger.log.info("providers sheet dismissed")

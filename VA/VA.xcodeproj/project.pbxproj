@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5A1F0A0000000000000000B2 /* SwiftMath in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1F0A0000000000000000B3 /* SwiftMath */; };
+		5A1F0A0000000000000000C1 /* MarkdownUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1F0A0000000000000000C2 /* MarkdownUI */; };
 		F29F3FDF3093B5490097F8D4 /* VACore in Frameworks */ = {isa = PBXBuildFile; productRef = F29F3FDE3093B5490097F8D4 /* VACore */; };
 /* End PBXBuildFile section */
 
@@ -57,6 +59,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				F29F3FDF3093B5490097F8D4 /* VACore in Frameworks */,
+				5A1F0A0000000000000000B2 /* SwiftMath in Frameworks */,
+				5A1F0A0000000000000000C1 /* MarkdownUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -119,6 +123,8 @@
 			name = VA;
 			packageProductDependencies = (
 				F29F3FDE3093B5490097F8D4 /* VACore */,
+				5A1F0A0000000000000000B3 /* SwiftMath */,
+				5A1F0A0000000000000000C2 /* MarkdownUI */,
 			);
 			productName = VA;
 			productReference = F29F3FB33093AFC50097F8D4 /* VA.app */;
@@ -204,6 +210,8 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				F29F3FDD3093B5490097F8D4 /* XCLocalSwiftPackageReference "../VACore" */,
+				5A1F0A0000000000000000B4 /* XCRemoteSwiftPackageReference "SwiftMath" */,
+				5A1F0A0000000000000000C3 /* XCRemoteSwiftPackageReference "swift-markdown-ui" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = F29F3FB43093AFC50097F8D4 /* Products */;
@@ -244,6 +252,7 @@
 /* Begin PBXShellScriptBuildPhase section */
 		2D330AC4D24138F878B29703 /* Bump Version */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
@@ -639,7 +648,36 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		5A1F0A0000000000000000B4 /* XCRemoteSwiftPackageReference "SwiftMath" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/mgriebling/SwiftMath";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.7.3;
+			};
+		};
+		5A1F0A0000000000000000C3 /* XCRemoteSwiftPackageReference "swift-markdown-ui" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/gonzalezreal/swift-markdown-ui";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.4.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
+		5A1F0A0000000000000000B3 /* SwiftMath */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5A1F0A0000000000000000B4 /* XCRemoteSwiftPackageReference "SwiftMath" */;
+			productName = SwiftMath;
+		};
+		5A1F0A0000000000000000C2 /* MarkdownUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5A1F0A0000000000000000C3 /* XCRemoteSwiftPackageReference "swift-markdown-ui" */;
+			productName = MarkdownUI;
+		};
 		F29F3FDE3093B5490097F8D4 /* VACore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = VACore;

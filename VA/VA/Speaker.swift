@@ -9,6 +9,8 @@ import VACore
 /// Speaks short confirmations on device with `AVSpeechSynthesizer`.
 final class Speaker {
   private let synthesizer = AVSpeechSynthesizer()
+  /// Reports when each utterance ends, so the caller can leave `.speaking`.
+  private let finishDelegate = SpeechFinishDelegate()
   private let log: EventLog
   private let settings: any AppSettings
   /// Fallback voice when Settings has none: the Siri en-US female voice, or the
@@ -37,20 +39,7 @@ final class Speaker {
   init(log: EventLog, settings: any AppSettings) {
     self.log = log
     self.settings = settings
-    // Log every installed voice to the Xcode console, Siri voices first, then
-    // highest quality.
-    let voices = AVSpeechSynthesisVoice.speechVoices().sorted { a, b in
-      let aSiri = Self.isSiri(a)
-      let bSiri = Self.isSiri(b)
-      if aSiri != bSiri { return aSiri }
-      if a.quality.rawValue != b.quality.rawValue {
-        return a.quality.rawValue > b.quality.rawValue
-      }
-      return a.name < b.name
-    }
-    //for voice in voices {
-      //print("[VA voice] \(voice.name) \(voice.identifier) \(voice.language) quality \(voice.quality.rawValue)")
-    //}
+    synthesizer.delegate = finishDelegate
   }
 
   /// Every installed English voice, sorted by name, for the voice picklist.
@@ -66,12 +55,35 @@ final class Speaker {
       || voice.identifier.localizedCaseInsensitiveContains("siri")
   }
   /// Speaks `text` now, interrupting any speech already playing.
-  /// - Parameter text: the words to speak.
-  func say(_ text: String) {
+  /// - Parameters:
+  ///   - text: the words to speak.
+  ///   - onFinish: called when this utterance finishes or is cancelled.
+  func say(_ text: String, onFinish: (() -> Void)? = nil) {
     log.info("speak: \(text)")
+    finishDelegate.onFinish = onFinish
     let utterance = AVSpeechUtterance(string: text)
     utterance.voice = voice
     synthesizer.speak(utterance)
+  }
+}
+
+/// Calls the pending `onFinish` once, when the synthesizer finishes or cancels an utterance.
+private final class SpeechFinishDelegate: NSObject, AVSpeechSynthesizerDelegate {
+  /// The callback for the utterance in progress, cleared after it runs.
+  var onFinish: (() -> Void)?
+
+  func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+    finish()
+  }
+
+  func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+    finish()
+  }
+
+  private func finish() {
+    let action = onFinish
+    onFinish = nil
+    action?()
   }
 }
 

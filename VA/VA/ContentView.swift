@@ -35,6 +35,8 @@ struct ContentView: View {
   /// Shows the speech model download sheet when entry is refused only for a
   /// missing model.
   @State private var showDownload = false
+  /// Shown at launch when there are no providers and Apple Intelligence is not active.
+  @State private var showAppleAlert = false
   /// The state the user tried to enter, retried once the model is installed.
   @State private var pendingState: VAState?
   @Environment(\.scenePhase) private var scenePhase
@@ -167,8 +169,8 @@ struct ContentView: View {
       enter(.inactive)
       return
     }
-    // Enabling goes to listening, where typing works without the mic.
-    let target: VAState = .listening
+    // Enabling goes to idle, the keyboard-first state.
+    let target: VAState = .idle
     let entry = VACore.transition(to: target, from: chatState, availability: availability)
     if entry.block == nil {
       voiceAgent.send(VAEvent(action: .enable, noun: .voiceAgent))
@@ -212,7 +214,7 @@ struct ContentView: View {
       speech.stop()
       wake.stop()
     }
-    session.apply(step.state)
+    let sessionApplied = Task { await session.apply(step.state) }
     guard step.state != .inactive else { return }
     // Speech recognition runs only while listening. Other states stop it now.
     if step.state == .listening {
@@ -224,6 +226,8 @@ struct ContentView: View {
     // The mic opens after the entry cue ends, so the recognizer doesn't hear
     // the cue's own speech.
     Task {
+      // The mic and recognizer need the session category and activation in place.
+      await sessionApplied.value
       await cues.untilSilent()
       // Skip if the chat has moved on while the cue played.
       guard chatState == step.state else { return }
@@ -246,6 +250,8 @@ struct ContentView: View {
           onMicTap: toggleAgent,
           onSelect: select,
         )
+        // The prompt is at the top, so the keyboard should not move the Home layout.
+        .ignoresSafeArea(.keyboard)
         }
       }
       Tab("Developer", systemImage: "hammer") {
@@ -286,17 +292,23 @@ struct ContentView: View {
       log.info("route change: \(reason)")
       session.refresh()
     }
+    // Life-cycle notifications (iOS 27+): a system deactivation starts an
+    // interruption, and a resumption recommendation ends it.
     .onReceive(NotificationCenter.default
-      .publisher(for: AVAudioSession.interruptionNotification))
+      .publisher(for: AVAudioSession.didBecomeInactiveNotification))
     { note in
-      let raw = note
-        .userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt ?? 0
-      let type = AVAudioSession.InterruptionType(rawValue: raw)
-        .map { String(describing: $0) } ?? "\(raw)"
-      log.info("interruption: \(type)")
-      session
-        .setInterrupted(AVAudioSession
-          .InterruptionType(rawValue: raw) == .began)
+      guard let context = note.userInfo?[AVAudioSession.deactivationContextKey]
+        as? AVAudioSession.DeactivationContext,
+        context.source == .system
+      else { return }
+      log.info("interruption: began")
+      session.setInterrupted(true)
+    }
+    .onReceive(NotificationCenter.default
+      .publisher(for: AVAudioSession.resumptionRecommendationNotification))
+    { note in
+      log.info("interruption: resumption recommended")
+      session.setInterrupted(false)
     }
     .onReceive(NotificationCenter.default
       .publisher(for: AVAudioSession.mediaServicesWereResetNotification))
@@ -305,6 +317,13 @@ struct ContentView: View {
     }
     .task {
       await speech.refreshStatus()
+      // With no providers and Apple Intelligence not active, ask the user to enable it.
+      if LLMProviderStore.load().isEmpty, AppleFoundationModelsClient.unavailableMessage != nil {
+        showAppleAlert = true
+      }
+    }
+    .alert("Enable Apple Intelligence in Settings.", isPresented: $showAppleAlert) {
+      Button("OK") {}
     }
     .onChange(of: scenePhase) { _, phase in
       // Permission can change in Settings while the app is away, so re-read on
@@ -374,6 +393,93 @@ struct HomeView: View {
   @State private var moveTask: Task<Void, Never>?
   /// How long the prompt stays unchanged before pending speech moves in.
   static let promptIdleTime = Duration.milliseconds(500)
+  /// The turn shown above the prompt. A new submit replaces it.
+  @State private var currentTurn: ChatTurn?
+  /// The default provider, as chosen in Settings. Its default model is on the provider.
+  @AppStorage(LLMProviderStore.defaultProviderKey) private var defaultProviderID = ""
+  /// The provider that writes the turn summary, as chosen in Settings.
+  @AppStorage(LLMProviderStore.summaryProviderKey) private var summaryProviderID = LLMProvider.appleFoundationModels.id
+  /// Whether a new turn summary is spoken aloud, as chosen in Settings.
+  @AppStorage(UserDefaultsSettings.speakSummaryKey) private var speakSummary = true
+  @Environment(\.openURL) private var openURL
+  /// True when the last reply failed because Apple's on-device model is off, so the Settings button shows.
+  @State private var offerSettings = false
+
+  /// Sends the prompt to the default provider and model as a new turn, replacing
+  /// `currentTurn`. The reply arrives in one piece; errors show as the reply.
+  private func submitPrompt() {
+    let text = promptEntry.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !text.isEmpty else { return }
+    let turn = ChatTurn(userPrompt: text)
+    currentTurn = turn
+    offerSettings = false
+    promptEntry = ""
+    turn.beginThinking()
+    // The agent thinks while the reply is pending, then returns to the state it was in.
+    let previous = state
+    voiceAgent.send(VAEvent(action: .set, noun: .voiceAgentState, value: VAState.thinking.rawValue))
+    let providers = LLMProviderStore.load()
+    guard let provider = providers.first(where: { $0.id == defaultProviderID }) ?? providers.first else {
+      turn.updateReply("Error: no LLM provider is configured.")
+      turn.finish()
+      restoreAgentState(previous)
+      return
+    }
+    // A separate summary provider also gets the prompt, when it differs from the default.
+    if let summaryProvider = providers.first(where: { $0.id == summaryProviderID }),
+      summaryProvider.id != provider.id
+    {
+      submitSummary(text, to: summaryProvider, for: turn)
+    }
+    let model = provider.resolvedDefaultModel
+    Task {
+      do {
+        turn.updateReply(try await provider.send(text, model: model))
+      } catch {
+        turn.updateReply("Error: \(error.localizedDescription)")
+        if case .appleModelUnavailable? = error as? LLMClientError {
+          offerSettings = true
+        }
+      }
+      turn.finish()
+      restoreAgentState(previous)
+    }
+  }
+
+  /// Sends the prompt to the summary provider. Its reply becomes the turn's summary,
+  /// and is spoken when Speak Summary is on. Errors show as the summary.
+  /// - Parameters:
+  ///   - text: the prompt to summarize.
+  ///   - provider: the summary provider.
+  ///   - turn: the turn whose summary is set.
+  private func submitSummary(_ text: String, to provider: LLMProvider, for turn: ChatTurn) {
+    let model = provider.resolvedDefaultModel
+    Task {
+      do {
+        let summary = try await provider.send(text, model: model)
+        turn.updateSummary(summary)
+        if speakSummary { speakSummaryNow(summary) }
+      } catch {
+        turn.updateSummary("Error: \(error.localizedDescription)")
+      }
+    }
+  }
+
+  /// Speaks a summary as soon as it arrives. The agent is `.speaking` while it plays,
+  /// then returns to the state it was in.
+  /// - Parameter summary: the text to speak.
+  private func speakSummaryNow(_ summary: String) {
+    let previous = state
+    voiceAgent.send(VAEvent(action: .set, noun: .voiceAgentState, value: VAState.speaking.rawValue))
+    voiceSpeaker.say(summary) {
+      restoreAgentState(previous)
+    }
+  }
+
+  /// Sends the agent back to `state` after a reply finishes.
+  private func restoreAgentState(_ state: VAState) {
+    voiceAgent.send(VAEvent(action: .set, noun: .voiceAgentState, value: state.rawValue))
+  }
 
   /// How long the icon bar stays visible after the last show, in seconds.
   static let iconbarTimeout = Duration.seconds(2)
@@ -445,6 +551,10 @@ struct HomeView: View {
           .minimumScaleFactor(0.5)
       }
       HStack(spacing: 0) {
+        Image(systemName: "bubble.and.pencil")
+          .font(.system(size: 36))
+          .opacity(speech.isRunning ? 1 : 0.25)
+          .accessibilityHidden(true)
         AgentStateButton(
           state: state,
           micOn: microphone.isOn,
@@ -497,12 +607,42 @@ struct HomeView: View {
       // The prompt area is shown only while the agent is active.
       if state != .inactive {
         VStack(spacing: 8) {
-          // User area: the prompt, typed or moved in from speech.
+          // The latest turn, shown above the prompt.
+          // User area: the prompt, typed or moved in from speech. It stays above the turn.
           TextField("Prompt", text: $promptEntry, selection: $promptSelection, axis: .vertical)
             .lineLimit(3 ... 15)
             .textFieldStyle(.roundedBorder)
             .font(.title3)
             .focused($promptFocused)
+            // A second Enter on an empty line (text ending in two newlines) submits.
+            .onChange(of: promptEntry) { _, new in
+              // A line that is only "submit" (from speech or typing) is removed and submits the rest.
+              var lines = new.components(separatedBy: "\n")
+              if let index = lines.firstIndex(where: {
+                $0.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare("submit") == .orderedSame
+              }) {
+                lines.remove(at: index)
+                promptEntry = lines.joined(separator: "\n")
+                submitPrompt()
+                return
+              }
+              guard new.hasSuffix("\n\n") else { return }
+              promptEntry = String(new.dropLast(2))
+              submitPrompt()
+            }
+          // The latest turn, shown below the prompt.
+          if let currentTurn {
+            ChatTurnView(turn: currentTurn)
+          }
+          if offerSettings {
+            Button("Open Settings") {
+              // Opens this app's page in Settings (same as UIApplication.openSettingsURLString).
+              if let url = URL(string: "app-settings:") {
+                openURL(url)
+              }
+            }
+            .buttonStyle(.borderedProminent)
+          }
           // Agent area: finalized speech, waiting to move into the prompt.
           Text(speech.pending)
             .font(.title3)
@@ -512,7 +652,7 @@ struct HomeView: View {
             .font(.title3)
             .foregroundStyle(Color.gray.opacity(0.5))
         }
-        .frame(maxWidth: 480)
+        .frame(maxWidth: 540)
       }
     }
     .padding()
@@ -527,6 +667,8 @@ struct HomeView: View {
     .onChange(of: promptEntry) { _, _ in scheduleMove() }
     .onChange(of: speech.pending) { _, _ in scheduleMove() }
     .onChange(of: state) { _, new in
+      // Idle is keyboard-first: the prompt takes focus.
+      if new == .idle { promptFocused = true }
       // A bar tap already hid the bar; its state change must not show it again.
       if new == tappedTarget {
         tappedTarget = nil
@@ -563,6 +705,24 @@ struct AgentStateButton: View {
   /// The damped level the ring shows.
   @State private var smoothed: Float = -160
 
+  /// The level color by dB above the ambient level. Below ambient it is the
+  /// foreground. Ambient to +6 dB mixes the foreground toward blue (0 to 0.5);
+  /// +6 to +12 mixes it toward green (0.5 to 1). +12 to +24 mixes green toward
+  /// yellow, +24 to +36 yellow toward red, and above +36 is red.
+  private var levelColor: Color {
+    let db = Double(smoothed - WakeMonitor.ambientSilenceDb)
+    switch db {
+    case ..<6:
+      return Color.primary.mix(with: .blue, by: min(max(db, 0), 6) / 6 * 0.5)
+    case ..<12:
+      return Color.primary.mix(with: .green, by: 0.5 + (db - 6) / 6 * 0.5)
+    case ..<24:
+      return Color.green.mix(with: .yellow, by: (db - 12) / 12)
+    default:
+      return Color.yellow.mix(with: .red, by: min((db - 24) / 12, 1))
+    }
+  }
+
   /// The symbol at `tick`: the moon when inactive, a red ladybug slash when idle
   /// without the mic, a keyboard when listening without the mic (typing replaces
   /// speech), and the current state's symbol otherwise.
@@ -597,7 +757,7 @@ struct AgentStateButton: View {
               .font(.system(size: 36))
               .foregroundStyle(
                 denied && state == .idle ? .red
-                  : state == .inactive || denied ? .primary : AgentView.idleColor(at: seconds)
+                  : state == .inactive || denied ? .primary : levelColor
               )
           }
         }
@@ -703,7 +863,7 @@ struct AgentView: View {
     let filled = (tick / 2).isMultiple(of: 2)
     switch state {
     case .inactive: return "moon.zzz"
-    case .idle: return "apple.meditate"
+    case .idle: return "keyboard"
     case .listening: return "ear"
     case .thinking: return filled ? "puzzlepiece.extension.fill" : "puzzlepiece.extension"
     case .speaking: return filled ? "character.bubble" : "bubble"

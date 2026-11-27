@@ -89,6 +89,8 @@ final class SpeechModel {
   private(set) var pending = ""
   /// Interim text for the phrase in progress. Replaced by each volatile result.
   private(set) var volatile = ""
+  /// True from a successful analyzer start until the stop begins.
+  private(set) var isRunning = false
   /// What the Prompt section shows: committed text followed by the volatile
   /// tail.
   var transcript: String { committed + volatile }
@@ -156,13 +158,16 @@ final class SpeechModel {
     }
     do {
       try await analyzer.start(inputSequence: stream)
+      isRunning = true
       log.info("speech started")
     } catch {
+      isRunning = false
       log.info("speech start error: \(error.localizedDescription)")
     }
   }
 
   private func stopAnalyzer() async {
+    isRunning = false
     let analyzer = analyzer
     let results = resultsTask
     inputContinuation?.finish()

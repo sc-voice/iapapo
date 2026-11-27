@@ -10,6 +10,8 @@ struct UserDefaultsSettings: AppSettings {
   static let voiceIdentifierKey = "voiceIdentifier"
   /// UserDefaults key for the listen timeout, in seconds.
   static let listenTimeoutKey = "listenTimeout"
+  /// UserDefaults key for whether a new turn summary is spoken aloud.
+  static let speakSummaryKey = "speakSummary"
   /// Ambient wake margin in dB when Settings has no value.
   static let defaultAmbientWakeDb: Double = 5
   /// Listen timeout in seconds when Settings has no value: one minute.

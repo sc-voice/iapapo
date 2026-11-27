@@ -1,0 +1,95 @@
+[
+  {
+    "file": "VA/VA/Assets.xcassets/wilderness-background.imageset/wilderness-background.jpg",
+    "title": "Night forest with a tent under stars (home background)",
+    "creator": "Rawpixel",
+    "source": "https://www.rawpixel.com",
+    "license": "CC0 1.0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+    "changes": "Used as the home background."
+  },
+  {
+    "file": "VACore/Sources/VACore/LLMModel.swift",
+    "title": "pi-coding-agent (adapted code)",
+    "creator": "Mario Zechner",
+    "source": "https://github.com/earendil-works/pi",
+    "license": "MIT",
+    "license_url": "https://opensource.org/license/mit",
+    "changes": "Parts of LLMModel.swift are adapted from pi for compatibility with pi's model config.",
+    "notice": "MIT License\n\nCopyright (c) 2025 Mario Zechner\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+  },
+  {
+    "file": "SwiftMath 1.7.3 (Swift package)",
+    "title": "SwiftMath",
+    "creator": "Computer Inspirations (Mike Griebling)",
+    "source": "https://github.com/mgriebling/SwiftMath",
+    "license": "MIT",
+    "license_url": "https://opensource.org/license/mit",
+    "changes": "Used unmodified to render LaTeX formulas.",
+    "notice": "MIT License\n\nCopyright (c) 2023 Computer Inspirations\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+  },
+  {
+    "file": "swift-markdown-ui 2.4.1 (Swift package)",
+    "title": "swift-markdown-ui",
+    "creator": "Guillermo Gonzalez",
+    "source": "https://github.com/gonzalezreal/swift-markdown-ui",
+    "license": "MIT",
+    "license_url": "https://opensource.org/license/mit",
+    "changes": "Used unmodified to render the agent's Markdown replies.",
+    "notice": "The MIT License (MIT)\n\nCopyright (c) 2020 Guillermo Gonzalez\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE."
+  },
+  {
+    "file": "SwiftMath mathFonts.bundle (Latin Modern Math, TeX Gyre Termes)",
+    "title": "Latin Modern Math and TeX Gyre Termes fonts",
+    "creator": "GUST e-foundry",
+    "source": "https://github.com/mgriebling/SwiftMath",
+    "license": "GUST Font License",
+    "license_url": "https://www.gust.org.pl/projects/e-foundry/licenses",
+    "changes": "Bundled with SwiftMath and used to render formulas. Full license text not yet included."
+  },
+  {
+    "file": "SwiftMath mathFonts.bundle (XITS Math, KpMath)",
+    "title": "XITS Math and KpMath fonts",
+    "creator": "Khaled Hosny (XITS Math); KpMath authors",
+    "source": "https://github.com/khaledhosny/xits-math",
+    "license": "SIL Open Font License 1.1",
+    "license_url": "https://openfontlicense.org",
+    "changes": "Bundled with SwiftMath and used to render formulas. Full license text not yet included."
+  },
+  {
+    "file": "651259__ampi_sound__ext_cafe_kahvilakumpu_walla_park.wav",
+    "title": "ext_cafe_kahvilakumpu_walla_park",
+    "creator": "ampi_sound",
+    "source": "https://freesound.org/s/651259/",
+    "license": "CC BY-NC 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+    "changes": "Source only. Cut 15-20 s chunk used as training noise (see 651259-cafe-05.wav)."
+  },
+  {
+    "file": "651259-cafe-05.wav",
+    "title": "ext_cafe_kahvilakumpu_walla_park (chunk 15-20 s)",
+    "creator": "ampi_sound",
+    "source": "https://freesound.org/s/651259/",
+    "license": "CC BY-NC 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+    "changes": "Cut to 5 s (15-20 s of the source) and converted to mono 16 kHz for training noise."
+  },
+  {
+    "file": "414147__felixblume__parrots.m4a",
+    "title": "Parrots singing in the forest",
+    "creator": "felix.blume",
+    "source": "https://freesound.org/s/414147/",
+    "license": "CC0 1.0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/",
+    "changes": "Converted WAV to AAC m4a. Cut to the first 25 s and faded the last 5 s to silence."
+  },
+  {
+    "file": "732660__inchadney__tawny.m4a",
+    "title": "tawny-owl",
+    "creator": "inchadney",
+    "source": "https://freesound.org/people/inchadney/sounds/732660/",
+    "license": "Attribution NonCommercial 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-nc/4.0/",
+    "changes": "Cut to the first 700 ms of 732660__inchadney__tawny-owl.wav and encoded to AAC m4a."
+  }
+]

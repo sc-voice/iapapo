@@ -20,6 +20,34 @@ public struct AppleFoundationModelsClient: LLMClient {
     SystemLanguageModel.default.isAvailable
   }
 
+  /// Where the user manages Siri and Apple Intelligence, named for the current platform.
+  static var siriSettingsPath: String {
+    #if os(macOS)
+    "System Settings | Siri"
+    #else
+    "Settings | Siri"
+    #endif
+  }
+
+  /// Why the on-device model cannot be used now, with what the user can do, or nil when it is available.
+  public static var unavailableMessage: String? {
+    switch SystemLanguageModel.default.availability {
+    case .available:
+      return nil
+    case .unavailable(let reason):
+      switch reason {
+      case .deviceNotEligible:
+        return "This Mac can't run Apple's on-device model. Choose another provider in Settings."
+      case .appleIntelligenceNotEnabled:
+        return "Enable Apple Intelligence in \(siriSettingsPath)."
+      case .modelNotReady:
+        return "Apple's on-device model is not ready. Check its download in \(siriSettingsPath)."
+      @unknown default:
+        return "Apple's on-device model is unavailable. Try again later."
+      }
+    }
+  }
+
   /// Builds a session from the conversation and returns the reply to its last user message.
   /// - Parameters:
   ///   - messages: all prior turns plus the new user message, oldest first.
@@ -27,6 +55,10 @@ public struct AppleFoundationModelsClient: LLMClient {
   /// - Returns: the model's reply text.
   public func chat(_ messages: [LLMMessage], model: String) async throws -> String {
     VALogger.log.info("chat model=\(model) messages=\(messages.count)")
+    if let message = Self.unavailableMessage {
+      VALogger.log.info("apple model unavailable: \(message)")
+      throw LLMClientError.appleModelUnavailable(message)
+    }
     for message in messages {
       VALogger.log.info("\(message.role.rawValue): \(message.content)")
     }

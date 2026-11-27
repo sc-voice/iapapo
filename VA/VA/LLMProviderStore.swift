@@ -9,8 +9,10 @@ enum LLMProviderStore {
   static let providersKey = "llmProviders"
   /// UserDefaults key for the default provider's `id`. Pi's name for this setting.
   static let defaultProviderKey = "defaultProvider"
-  /// UserDefaults key for the default model's `id`. Pi's name for this setting.
-  static let defaultModelKey = "defaultModel"
+  /// UserDefaults key for the summary provider's `id`. Defaults to Apple Foundation Models.
+  static let summaryProviderKey = "summaryProvider"
+  /// Old global default-model key, read once to move its value onto the default provider, then removed.
+  private static let legacyDefaultModelKey = "defaultModel"
   /// Keychain service that groups the provider API keys.
   private static let service = "com.iapapo.va.llm"
 
@@ -18,15 +20,33 @@ enum LLMProviderStore {
   /// - Returns: the providers, or an empty array when none are saved.
   static func load() -> [LLMProvider] {
     guard let data = UserDefaults.standard.data(forKey: providersKey) else {
-      // First run: nothing saved yet, so offer the default provider. It is saved only when the list is next saved.
-      return [.appleFoundationModels]
+      // First run: nothing saved yet. Offer Apple Foundation Models only when Apple Intelligence is active.
+      // It is saved only when the list is next saved.
+      return AppleFoundationModelsClient.unavailableMessage == nil ? [.appleFoundationModels] : []
     }
     guard var providers = try? JSONDecoder().decode([LLMProvider].self, from: data)
     else { return [] }
+    migrateLegacyDefaultModel(into: &providers)
     for index in providers.indices {
       providers[index].apiKey = readAPIKey(for: providers[index].id)
     }
     return providers
+  }
+
+  /// Moves the old global default model onto the default provider, if that provider has none yet,
+  /// then removes the old key. Saves only when something moved.
+  /// - Parameter providers: the decoded providers, updated in place.
+  private static func migrateLegacyDefaultModel(into providers: inout [LLMProvider]) {
+    let defaults = UserDefaults.standard
+    guard let legacy = defaults.string(forKey: legacyDefaultModelKey) else { return }
+    defaults.removeObject(forKey: legacyDefaultModelKey)
+    let providerID = defaults.string(forKey: defaultProviderKey) ?? ""
+    guard !legacy.isEmpty,
+      let index = providers.firstIndex(where: { $0.id == providerID }),
+      providers[index].defaultModel.isEmpty
+    else { return }
+    providers[index].defaultModel = legacy
+    save(providers)
   }
 
   /// Writes the providers to UserDefaults. API keys are not included; use `setAPIKey` for those.
@@ -70,28 +90,22 @@ enum LLMProviderStore {
     return String(data: data, encoding: .utf8)
   }
 
-  /// Sets the default provider when none is set, and the default model to the provider's first model when none is set.
-  /// Called after each save, so the first provider becomes the default and its first fetched model follows.
+  /// Sets the default provider when none is set. Called after each save, so the first provider becomes the default.
+  /// Each provider's own `defaultModel` is set by its editor, not here.
   /// - Parameter provider: the provider that was just saved or fetched.
   static func adoptDefaults(for provider: LLMProvider) {
     let defaults = UserDefaults.standard
     if (defaults.string(forKey: defaultProviderKey) ?? "").isEmpty {
       defaults.set(provider.id, forKey: defaultProviderKey)
     }
-    guard defaults.string(forKey: defaultProviderKey) == provider.id,
-      (defaults.string(forKey: defaultModelKey) ?? "").isEmpty,
-      let first = provider.models.first
-    else { return }
-    defaults.set(first.id, forKey: defaultModelKey)
   }
 
-  /// Clears both defaults when they point at the given provider. Call this when that provider is deleted.
+  /// Clears the default provider when it points at the given provider. Call this when that provider is deleted.
   /// - Parameter id: the provider's `id` (its `zuid` text).
   static func forgetDefaults(ifProvider id: String) {
     let defaults = UserDefaults.standard
     guard defaults.string(forKey: defaultProviderKey) == id else { return }
     defaults.removeObject(forKey: defaultProviderKey)
-    defaults.removeObject(forKey: defaultModelKey)
   }
 
   /// The Keychain query that identifies one provider's key.
