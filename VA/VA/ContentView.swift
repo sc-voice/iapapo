@@ -40,6 +40,7 @@ struct ContentView: View {
   /// The state the user tried to enter, retried once the model is installed.
   @State private var pendingState: VAState?
   @Environment(\.scenePhase) private var scenePhase
+  @AppStorage(UserDefaultsSettings.enableWakeWordKey) private var enableWakeWord = false
 
   init() {
     let log = appLog
@@ -233,8 +234,9 @@ struct ContentView: View {
       guard chatState == step.state else { return }
       microphone.start()
       if step.state == .listening { speech.start() }
-      // The wake word needs the mic, so it stays off when the mic is denied.
-      if !microphone.isDenied { wake.start() }
+      // The wake word needs the mic, so it stays off when the mic is denied or the
+      // setting is off.
+      if enableWakeWord && !microphone.isDenied { wake.start() }
     }
   }
 
@@ -401,6 +403,7 @@ struct HomeView: View {
   @AppStorage(LLMProviderStore.summaryProviderKey) private var summaryProviderID = LLMProvider.appleFoundationModels.id
   /// Whether a new turn summary is spoken aloud, as chosen in Settings.
   @AppStorage(UserDefaultsSettings.speakSummaryKey) private var speakSummary = true
+  @AppStorage(UserDefaultsSettings.showMicLevelKey) private var showMicLevel = false
   @Environment(\.openURL) private var openURL
   /// True when the last reply failed because Apple's on-device model is off, so the Settings button shows.
   @State private var offerSettings = false
@@ -552,7 +555,7 @@ struct HomeView: View {
       }
       HStack(spacing: 0) {
         Image(systemName: "bubble.and.pencil")
-          .font(.system(size: 36))
+          .font(.title)
           .opacity(speech.isRunning ? 1 : 0.25)
           .accessibilityHidden(true)
         AgentStateButton(
@@ -568,6 +571,7 @@ struct HomeView: View {
             focusFirstIcon()
           },
           ringOpen: wakeScores.windowAboveAmbient(by: appSettings.ambientWakeDb),
+          showRing: showMicLevel,
           damping: 0.3,
         )
         // Hovering the mic button always shows the icon bar.
@@ -580,9 +584,10 @@ struct HomeView: View {
         // button stays centered.
         // Faded-out bars leave the layout, so the button recenters.
         if barShown && (state != .inactive || barHovered) {
-          HStack(spacing: 24) {
+          HStack(spacing: 0) {
             Image(systemName: "arrow.right")
-              .font(.system(size: 36))
+              .font(.title)
+              .foregroundStyle(.blue)
             AgentView(state: state, micAvailable: !microphone.isDenied, focusedIcon: $focusedIcon, keyboardIcon: $keyboardIcon, onSelect: { target in
               tappedTarget = target
               hideBar()
@@ -609,6 +614,20 @@ struct HomeView: View {
         VStack(spacing: 8) {
           // The latest turn, shown above the prompt.
           // User area: the prompt, typed or moved in from speech. It stays above the turn.
+          HStack(alignment: .center, spacing: 0) {
+            Button {
+              promptEntry = ""
+            } label: {
+              Image(systemName: "xmark.circle.fill")
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(Color.primary, Color(.systemBackground))
+                .font(.title)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(promptEntry.isEmpty)
+            .accessibilityLabel("Clear prompt")
           TextField("Prompt", text: $promptEntry, selection: $promptSelection, axis: .vertical)
             .lineLimit(3 ... 15)
             .textFieldStyle(.roundedBorder)
@@ -630,6 +649,7 @@ struct HomeView: View {
               promptEntry = String(new.dropLast(2))
               submitPrompt()
             }
+          }
           // The latest turn, shown below the prompt.
           if let currentTurn {
             ChatTurnView(turn: currentTurn)
@@ -699,11 +719,14 @@ struct AgentStateButton: View {
   /// Whether the window level is above the ambient floor by the gate margin. Only
   /// idle uses it: the ring is green when true and gray otherwise.
   let ringOpen: Bool
+  /// Whether the mic level ring is drawn. The icon color follows the level either way.
+  let showRing: Bool
   /// The fraction of the gap to each new mic level closed per update (about every
   /// 0.1 s). 1 means no damping.
   var damping: Float = 1
   /// The damped level the ring shows.
   @State private var smoothed: Float = -160
+  @AppStorage(UserDefaultsSettings.enableWakeWordKey) private var enableWakeWord = false
 
   /// The level color by dB above the ambient level. Below ambient it is the
   /// foreground. Ambient to +6 dB mixes the foreground toward blue (0 to 0.5);
@@ -740,8 +763,8 @@ struct AgentStateButton: View {
         let seconds = context.date.timeIntervalSinceReferenceDate
         let tick = Int(seconds)
         ZStack {
-          // Inactive shows no ring.
-          if state != .inactive {
+          // Inactive shows no ring; the setting hides it otherwise.
+          if state != .inactive && showRing {
             LevelRing(
               // Idle shows the level only while the window rule holds.
               value: micOn && (state != .idle || ringOpen)
@@ -754,10 +777,11 @@ struct AgentStateButton: View {
             ProgressView()
           } else {
             Image(systemName: icon(tick: tick))
-              .font(.system(size: 36))
+              .font(.title)
               .foregroundStyle(
                 denied && state == .idle ? .red
-                  : state == .inactive || denied ? .primary : levelColor
+                  : state == .inactive || denied || (state == .idle && !enableWakeWord) ? .primary
+                  : levelColor
               )
           }
         }
@@ -797,25 +821,30 @@ struct AgentView: View {
     return targets.filter { $0 != .idle }
   }
 
+  /// The icon the pointer is over, if any. Its icon turns blue.
+  @State private var hoveredIcon: VAState?
+
   var body: some View {
     TimelineView(.animation) { context in
       let seconds = context.date.timeIntervalSinceReferenceDate
       let tick = Int(seconds)
       // One full turn every 4 seconds.
       let spin = Angle.degrees(seconds.truncatingRemainder(dividingBy: 4) / 4 * 360)
-      let idleColor = AgentView.idleColor(at: seconds)
-      HStack(spacing: 24) {
+      HStack(spacing: 8) {
         ForEach(Self.permittedNext(from: state, micAvailable: micAvailable), id: \.self) { icon in
           Button {
             onSelect(icon)
           } label: {
             Image(systemName: Self.barSymbol(for: icon, tick: tick, micAvailable: micAvailable))
-              .font(.system(size: 36))
+              .font(.title)
               .contentTransition(.opacity)
               .rotationEffect(icon == .thinking ? spin : .zero)
-              .foregroundStyle(icon == .idle ? idleColor : .primary)
+              .foregroundStyle(hoveredIcon == icon ? Color.blue : Color.primary)
           }
           .buttonStyle(.plain)
+          .onHover { hovering in
+            hoveredIcon = hovering ? icon : nil
+          }
           .accessibilityFocused(focusedIcon, equals: icon)
           .focused(keyboardIcon, equals: icon)
         }
@@ -823,11 +852,6 @@ struct AgentView: View {
       .animation(.easeInOut(duration: 0.5), value: tick)
       .padding(.horizontal, 20)
       .padding(.vertical, 12)
-      .overlay {
-        // The cartouche: a rounded outline around the state icons.
-        RoundedRectangle(cornerRadius: 28)
-          .stroke(.secondary, lineWidth: 2)
-      }
     }
   }
 

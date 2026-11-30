@@ -172,6 +172,14 @@ public struct LLMProvider: Codable, Equatable, Hashable, Sendable, Identifiable 
         id: discovered.id, api: api, baseUrl: baseUrl, provider: id, contextWindow: discovered.maxModelLen))
   }
 
+  /// Replaces the current models with the newly discovered ones.
+  public mutating func replaceDiscoveredModels(_ discovered: [DiscoveredModel]) {
+    models = discovered.map {
+      LLMModelDefaults.model(
+        id: $0.id, api: api, baseUrl: baseUrl, provider: id, contextWindow: $0.maxModelLen)
+    }
+  }
+
   /// The model with the given id, if this provider serves it.
   /// - Parameter modelID: model id to find.
   public func model(id modelID: String) -> LLMModel? {

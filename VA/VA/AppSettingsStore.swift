@@ -12,6 +12,10 @@ struct UserDefaultsSettings: AppSettings {
   static let listenTimeoutKey = "listenTimeout"
   /// UserDefaults key for whether a new turn summary is spoken aloud.
   static let speakSummaryKey = "speakSummary"
+  /// UserDefaults key for whether the mic level ring is shown. Off by default.
+  static let showMicLevelKey = "showMicLevel"
+  /// UserDefaults key for whether the wake word listener runs. Off by default.
+  static let enableWakeWordKey = "enableWakeWord"
   /// Ambient wake margin in dB when Settings has no value.
   static let defaultAmbientWakeDb: Double = 5
   /// Listen timeout in seconds when Settings has no value: one minute.

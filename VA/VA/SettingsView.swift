@@ -36,6 +36,8 @@ struct SettingsView: View {
   @AppStorage(UserDefaultsSettings.voiceIdentifierKey) private var voiceID = ""
   @AppStorage(UserDefaultsSettings.ambientWakeDbKey) private var ambientWakeDb = UserDefaultsSettings.defaultAmbientWakeDb
   @AppStorage(UserDefaultsSettings.listenTimeoutKey) private var listenTimeout = UserDefaultsSettings.defaultListenTimeout
+  @AppStorage(UserDefaultsSettings.showMicLevelKey) private var showMicLevel = false
+  @AppStorage(UserDefaultsSettings.enableWakeWordKey) private var enableWakeWord = false
   @State private var previewer = VoicePreviewer()
   @AppStorage(LLMProviderStore.defaultProviderKey) private var defaultProviderID = ""
   /// The provider that writes summaries. Defaults to Apple Foundation Models.
@@ -122,36 +124,52 @@ struct SettingsView: View {
               content: {
                 // Each child is its own Form row, so the button is not sharing a hit area with a picker.
                 //Group {
-                VStack(alignment: .leading, spacing: vstackSpacing) {
-                  if providers.isEmpty {
+                if providers.isEmpty {
+                  VStack(alignment: .leading, spacing: vstackSpacing) {
                     Text("No providers yet. A provider is a server, such as oMLX or LM Studio, and the models it serves.")
                       .font(.footnote)
                       .foregroundStyle(.secondary)
                     Button("Add provider") {
                       showingProviders = true
                     }
-                  } else {
+                  } // VStack
+                  .padding(.leading, vstackLPadding)
+                } else {
+                  VStack(alignment: .leading, spacing: vstackSpacing) {
                     Picker("Default provider", selection: defaultProviderBinding) {
                       ForEach(providers) { provider in
                         Text(provider.displayName).tag(provider.id)
                       }
                     }
+                  } // VStack
+                  .padding(.leading, vstackLPadding)
+                  VStack(alignment: .leading, spacing: vstackSpacing) {
                     Picker("Default model", selection: defaultModelBinding) {
                       ForEach(currentProvider?.models ?? [], id: \.id) { model in
                         Text(model.displayName).tag(model.id)
                       }
                     }
                     .disabled(currentProvider?.models.isEmpty ?? true)
-                    if currentProvider?.models.isEmpty ?? true {
+                  } // VStack
+                  .padding(.leading, vstackLPadding)
+                  if currentProvider?.models.isEmpty ?? true {
+                    VStack(alignment: .leading, spacing: vstackSpacing) {
                       Text("Fetch models in the provider to choose a default.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    }
+                    } // VStack
+                    .padding(.leading, vstackLPadding)
+                  }
+                  VStack(alignment: .leading, spacing: vstackSpacing) {
                     Picker("Summary provider", selection: $summaryProviderID) {
                       ForEach(providers) { provider in
                         Text(provider.displayName).tag(provider.id)
                       }
                     }
+                  } // VStack
+                  .padding(.leading, vstackLPadding)
+                }
+                VStack(alignment: .leading, spacing: vstackSpacing) {
                     Button("Manage providers") {
                       VALogger.log.info("manage providers tapped")
                       guard !showingProviders else {
@@ -160,9 +178,7 @@ struct SettingsView: View {
                       }
                       showingProviders = true
                     }
-                  }
                 } // VStack
-                .padding(.leading, vstackLPadding)
               }, // content
               label: {
                 Label("LLM Providers", systemImage: "server.rack")
@@ -183,6 +199,9 @@ struct SettingsView: View {
                   Text("Listening returns to idle after this long without a signal above the wake margin.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                } // VStack
+                .padding(.leading, vstackLPadding)
+                VStack(alignment: .leading, spacing: vstackSpacing) {
                   Text("Ignore ambient noise")
                   HStack {
                     Slider(value: $ambientWakeDb, in: 0 ... 10, step: 0.5)
@@ -190,9 +209,14 @@ struct SettingsView: View {
                       .monospacedDigit()
                       .frame(width: 40, alignment: .trailing)
                   }
+                } // VStack
+                .padding(.leading, vstackLPadding)
+                VStack(alignment: .leading, spacing: vstackSpacing) {
                   Text("The window level must rise this far above the ambient floor to open the wake gate.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                  Toggle("Show mic level ring", isOn: $showMicLevel)
+                  Toggle("Enable wake word", isOn: $enableWakeWord)
                 } // VStack
                 .padding(.leading, vstackLPadding)
               }, // content

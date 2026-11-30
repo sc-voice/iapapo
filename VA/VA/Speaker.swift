@@ -91,6 +91,6 @@ private final class SpeechFinishDelegate: NSObject, AVSpeechSynthesizerDelegate 
 extension Speaker: VAActor {
   func perform(_ event: VAEvent) async {
     guard event.action == .done, event.noun == .wakeup else { return }
-    say("I hears you!")
+    say("Hello!")
   }
 }
