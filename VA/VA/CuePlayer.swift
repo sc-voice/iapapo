@@ -26,7 +26,8 @@ final class CuePlayer: VAActor {
   /// Plays the cue for each `notify` event. Nouns with no cue, and other
   /// actions, are silent.
   func perform(_ event: VAEvent) async {
-    guard event.action == .notify, let sound = Self.cues[event.noun] else { return }
+    guard event.action == .notify,
+          let sound = Self.cues[event.noun] else { return }
     PlaybackQueue.shared.enqueue { [weak self] in
       await self?.play(sound)
     }

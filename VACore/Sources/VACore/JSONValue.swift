@@ -1,6 +1,7 @@
 import Foundation
 
-/// Any JSON value. Used where pi's schema is an open record (`Record<string, unknown>`).
+/// Any JSON value. Used where pi's schema is an open record (`Record<string,
+/// unknown>`).
 public enum JSONValue: Codable, Equatable, Hashable, Sendable {
   case null
   case bool(Bool)
@@ -23,7 +24,7 @@ public enum JSONValue: Codable, Equatable, Hashable, Sendable {
     } else if let value = try? container.decode([JSONValue].self) {
       self = .array(value)
     } else {
-      self = .object(try container.decode([String: JSONValue].self))
+      self = try .object(container.decode([String: JSONValue].self))
     }
   }
 
@@ -32,11 +33,11 @@ public enum JSONValue: Codable, Equatable, Hashable, Sendable {
     var container = encoder.singleValueContainer()
     switch self {
     case .null: try container.encodeNil()
-    case .bool(let value): try container.encode(value)
-    case .number(let value): try container.encode(value)
-    case .string(let value): try container.encode(value)
-    case .array(let value): try container.encode(value)
-    case .object(let value): try container.encode(value)
+    case let .bool(value): try container.encode(value)
+    case let .number(value): try container.encode(value)
+    case let .string(value): try container.encode(value)
+    case let .array(value): try container.encode(value)
+    case let .object(value): try container.encode(value)
     }
   }
 }

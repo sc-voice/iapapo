@@ -1,4 +1,5 @@
-/// The action of an event. A closed set: every `switch` on it must cover each action.
+/// The action of an event. A closed set: every `switch` on it must cover each
+/// action.
 public enum VAAction: Equatable, Sendable {
   /// Something was perceived: a wake word, a button press, a finished
   /// utterance.
@@ -7,7 +8,7 @@ public enum VAAction: Equatable, Sendable {
   case done
   /// Notify user of somthing described by `noun`
   case notify
-  /// Enable/Activate 
+  /// Enable/Activate
   case enable
   /// Disable/Deactivate
   case disable
@@ -30,7 +31,8 @@ public struct VANoun: Hashable, Sendable {
   public static let voiceAgent = VANoun("voiceAgent")
   /// State of voice agent
   public static let voiceAgentState = VANoun("voiceAgent.state")
-  /// Whether the mic can be used, carried as the value of a `set` event: "true" or "false".
+  /// Whether the mic can be used, carried as the value of a `set` event: "true"
+  /// or "false".
   public static let micAvailable = VANoun("micAvailable")
   /// An idle word was heard.
   public static let idleWord = VANoun("idleWord")
@@ -73,7 +75,8 @@ public struct VANoun: Hashable, Sendable {
 /// One event in the form `{ action, noun, value }`. Direction comes from the
 /// stream that carries the event, not from its action.
 ///
-/// Equality compares every field, including `zuid`, so two events are equal only
+/// Equality compares every field, including `zuid`, so two events are equal
+/// only
 /// when they are the same occurrence. Use `matches(_:)` to compare content.
 public struct VAEvent: Equatable, Sendable {
   public let action: VAAction
@@ -89,7 +92,12 @@ public struct VAEvent: Equatable, Sendable {
   ///   - noun: what it happened to.
   ///   - value: optional informational text.
   ///   - zuid: identifier for the event. Defaults to a new ZUID for now.
-  public init(action: VAAction, noun: VANoun, value: String? = nil, zuid: ZUID = .create()) {
+  public init(
+    action: VAAction,
+    noun: VANoun,
+    value: String? = nil,
+    zuid: ZUID = .create(),
+  ) {
     self.action = action
     self.noun = noun
     self.value = value

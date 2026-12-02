@@ -26,7 +26,7 @@ public struct Node: Codable, Equatable, Sendable {
     labels: Set<String>,
     slug: String,
     lemmas: String,
-    data: [String: JSONValue]
+    data: [String: JSONValue],
   ) {
     self.zuid = zuid
     self.labels = labels
@@ -54,7 +54,7 @@ public struct Edge: Codable, Equatable, Sendable {
     type: String,
     fromZUID: ZUID,
     toZUID: ZUID,
-    data: [String: JSONValue]? = nil
+    data: [String: JSONValue]? = nil,
   ) {
     self.zuid = zuid
     self.type = type
@@ -122,14 +122,14 @@ public protocol GraphStore {
   func edges(
     from zuid: ZUID,
     type: String?,
-    direction: Direction
+    direction: Direction,
   ) async throws -> [Edge]
   func countEdges(to zuid: ZUID, type: String?) async throws -> Int
   func findNodes(labels: LabelQuery, limit: Int?) async throws -> [Node]
   func fullTextSearch(
     _ query: String,
     labels: LabelQuery,
-    limit: Int
+    limit: Int,
   ) async throws -> [Node]
 
   // Batch: all writes succeed or none do

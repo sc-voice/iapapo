@@ -1,10 +1,12 @@
 import SwiftUI
 import VACore
 
-/// Sheet for adding, editing, and deleting LLM providers. Each change is saved as it is made.
+/// Sheet for adding, editing, and deleting LLM providers. Each change is saved
+/// as it is made.
 struct LLMProviderSheet: View {
   @Environment(\.dismiss) private var dismiss
-  /// The providers shown in the list, reloaded from `LLMProviderStore` after each change.
+  /// The providers shown in the list, reloaded from `LLMProviderStore` after
+  /// each change.
   @State private var providers: [LLMProvider] = LLMProviderStore.load()
   /// The provider whose editor is showing, or nil on the list.
   @State private var editing: LLMProvider?
@@ -53,7 +55,8 @@ struct LLMProviderSheet: View {
         }
         ToolbarItem(placement: .primaryAction) {
           Button {
-            // With no providers, the first one added is Apple Foundation Models.
+            // With no providers, the first one added is Apple Foundation
+            // Models.
             if providers.isEmpty {
               LLMProviderStore.save([.appleFoundationModels])
               providers = LLMProviderStore.load()
@@ -65,7 +68,8 @@ struct LLMProviderSheet: View {
               zuid: zuid,
               name: "\(zuid.text.prefix(6)): Inference LLM",
               baseUrl: "http://localhost:8000/v1",
-              api: "openai-completions")
+              api: "openai-completions",
+            )
           } label: {
             Label("Add provider", systemImage: "plus")
           }
@@ -82,19 +86,23 @@ struct LLMProviderSheet: View {
       "Delete \(pendingDelete?.displayName ?? "this provider")?",
       isPresented: Binding(
         get: { pendingDelete != nil },
-        set: { if !$0 { pendingDelete = nil } }),
-      titleVisibility: .visible
+        set: { if !$0 { pendingDelete = nil } },
+      ),
+      titleVisibility: .visible,
     ) {
       Button("Delete", role: .destructive) {
         if let provider = pendingDelete { remove(provider) }
         pendingDelete = nil
       }
     } message: {
-      Text("Its API key is removed from the Keychain. If it is the default provider, the first remaining provider takes its place.")
+      Text(
+        "Its API key is removed from the Keychain. If it is the default provider, the first remaining provider takes its place.",
+      )
     }
   }
 
-  /// Removes one provider, its Keychain key, and its defaults, after the user confirms.
+  /// Removes one provider, its Keychain key, and its defaults, after the user
+  /// confirms.
   private func remove(_ provider: LLMProvider) {
     providers.removeAll { $0.id == provider.id }
     LLMProviderStore.removeAPIKey(for: provider.id)
@@ -103,7 +111,8 @@ struct LLMProviderSheet: View {
   }
 }
 
-/// Form for one provider. Save stores the provider and its key, then fetches the models it serves.
+/// Form for one provider. Save stores the provider and its key, then fetches
+/// the models it serves.
 struct LLMProviderEditor: View {
   /// Where a model fetch stands.
   enum FetchState: Equatable {
@@ -128,7 +137,8 @@ struct LLMProviderEditor: View {
 
   init(provider: LLMProvider, isNew: Bool, onSaved: @escaping () -> Void) {
     _draft = State(initialValue: provider)
-    _apiKey = State(initialValue: provider.apiKey ?? LLMProviderStore.readAPIKey(for: provider.id) ?? "")
+    _apiKey = State(initialValue: provider.apiKey ?? LLMProviderStore
+      .readAPIKey(for: provider.id) ?? "")
     self.isNew = isNew
     self.onSaved = onSaved
   }
@@ -136,7 +146,8 @@ struct LLMProviderEditor: View {
   /// True when the base URL parses as an http or https URL with a host.
   private var baseURLIsValid: Bool {
     let text = draft.baseUrl.trimmingCharacters(in: .whitespaces)
-    guard let url = URL(string: text), let scheme = url.scheme?.lowercased() else { return false }
+    guard let url = URL(string: text),
+          let scheme = url.scheme?.lowercased() else { return false }
     return ["http", "https"].contains(scheme) && url.host != nil
   }
 
@@ -145,7 +156,9 @@ struct LLMProviderEditor: View {
       Section {
         TextField("Name", text: $draft.name)
       } footer: {
-        Text("Optional. This is the name shown in the provider and model pickers.")
+        Text(
+          "Optional. This is the name shown in the provider and model pickers.",
+        )
       }
       Section {
         TextField("Base URL", text: $draft.baseUrl)
@@ -156,7 +169,9 @@ struct LLMProviderEditor: View {
       } header: {
         Text("Server")
       } footer: {
-        Text("The base URL of an OpenAI-compatible server, such as http://host:port/v1.")
+        Text(
+          "The base URL of an OpenAI-compatible server, such as http://host:port/v1.",
+        )
       }
       Section {
         HStack {
@@ -189,10 +204,13 @@ struct LLMProviderEditor: View {
         Button {
           fetchModels(thenDismiss: false)
         } label: {
-          Label(fetchState == .fetching ? "Fetching…" : "Fetch models", systemImage: "arrow.clockwise")
+          Label(
+            fetchState == .fetching ? "Fetching…" : "Fetch models",
+            systemImage: "arrow.clockwise",
+          )
         }
         .disabled(!baseURLIsValid || fetchState == .fetching)
-        if case .failed(let message) = fetchState {
+        if case let .failed(message) = fetchState {
           Text(message)
             .font(.footnote)
             .foregroundStyle(.red)
@@ -206,7 +224,9 @@ struct LLMProviderEditor: View {
       } header: {
         Text("Models (\(draft.models.count))")
       } footer: {
-        Text("Fetching adds the models the server lists. Models already here keep their settings.")
+        Text(
+          "Fetching adds the models the server lists. Models already here keep their settings.",
+        )
       }
       Section {
         Button {
@@ -223,7 +243,9 @@ struct LLMProviderEditor: View {
       } header: {
         Text("Test")
       } footer: {
-        Text("Sends \"\(LLMProvider.testUserQuestion)\" with the system instruction \"\(LLMProvider.testSystemInstruction)\" using the first model.")
+        Text(
+          "Sends \"\(LLMProvider.testUserQuestion)\" with the system instruction \"\(LLMProvider.testSystemInstruction)\" using the first model.",
+        )
       }
     }
     .navigationTitle(isNew ? "New Provider" : "Edit Provider")
@@ -241,7 +263,8 @@ struct LLMProviderEditor: View {
     }
   }
 
-  /// Stores the key and the provider, then fetches models. The editor closes only when the fetch succeeds.
+  /// Stores the key and the provider, then fetches models. The editor closes
+  /// only when the fetch succeeds.
   private func save() {
     draft.baseUrl = draft.baseUrl.trimmingCharacters(in: .whitespaces)
     LLMProviderStore.setAPIKey(apiKey.isEmpty ? nil : apiKey, for: draft.id)
@@ -249,7 +272,8 @@ struct LLMProviderEditor: View {
     fetchModels(thenDismiss: true)
   }
 
-  /// Writes the draft into the saved list, then sets defaults if this provider is the first one.
+  /// Writes the draft into the saved list, then sets defaults if this provider
+  /// is the first one.
   private func persist() {
     var all = LLMProviderStore.load()
     if draft.defaultModel.isEmpty, let first = draft.models.first {
@@ -265,7 +289,8 @@ struct LLMProviderEditor: View {
     onSaved()
   }
 
-  /// Fetches the server's models and adds the new ones to the draft, then saves.
+  /// Fetches the server's models and adds the new ones to the draft, then
+  /// saves.
   /// - Parameter thenDismiss: close the editor after a successful fetch.
   private func fetchModels(thenDismiss: Bool) {
     fetchState = .fetching
@@ -273,7 +298,10 @@ struct LLMProviderEditor: View {
     let baseUrl = draft.baseUrl
     Task {
       do {
-        let discovered = try await LLMModelDiscovery.fetchModels(baseUrl: baseUrl, apiKey: key)
+        let discovered = try await LLMModelDiscovery.fetchModels(
+          baseUrl: baseUrl,
+          apiKey: key,
+        )
         for model in discovered {
           draft.addDiscoveredModel(model)
         }
@@ -286,7 +314,8 @@ struct LLMProviderEditor: View {
     }
   }
 
-  /// Sends "hello" with the instruction "include time of day" to this provider and shows the reply or error.
+  /// Sends "hello" with the instruction "include time of day" to this provider
+  /// and shows the reply or error.
   private func testProvider() {
     var provider = draft
     provider.apiKey = apiKey.isEmpty ? nil : apiKey
@@ -309,7 +338,7 @@ struct LLMProviderEditor: View {
   private static func message(for error: Error) -> String {
     switch error as? LLMModelDiscoveryError {
     case .invalidBaseURL: "The base URL is not valid."
-    case .badStatus(let code): "The server returned HTTP \(code)."
+    case let .badStatus(code): "The server returned HTTP \(code)."
     case .malformedResponse: "The server's reply was not a model list."
     case nil: "Could not reach the server: \(error.localizedDescription)"
     }

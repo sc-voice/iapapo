@@ -8,8 +8,10 @@ import SwiftUI
 /// Display width of each bar chart and its time axis, in points.
 private let chartWidth: CGFloat = 200
 
-/// Two bar charts of the last two seconds of wake events, one bar per event with
-/// the newest on the left. Top: microphone level from -80 to 0 dBFS. Bottom: raw
+/// Two bar charts of the last two seconds of wake events, one bar per event
+/// with
+/// the newest on the left. Top: microphone level from -80 to 0 dBFS. Bottom:
+/// raw
 /// wake score from 0 to 1.
 struct WakeHistoryView<MicRing: View, WakeRing: View>: View {
   /// Mic level ring, shown to the left of the microphone bar chart.
@@ -20,14 +22,16 @@ struct WakeHistoryView<MicRing: View, WakeRing: View>: View {
   let micHistory: [Float]
   /// Raw score per event, newest first.
   let scoreHistory: [Float]
-  /// Whether each event was a wake word, newest first, parallel to `scoreHistory`.
+  /// Whether each event was a wake word, newest first, parallel to
+  /// `scoreHistory`.
   let wakeHistory: [Bool]
   /// Whether the microphone is on. When off, only the mic ring shows.
   let isOn: Bool
   /// Ambient floor in dBFS, or nil before the first hop. Shown faintly over the
   /// microphone bar chart.
   let ambientDb: Float?
-  /// Smoothed window level in dBFS, shown to the right of the ambient floor, or nil before the first hop.
+  /// Smoothed window level in dBFS, shown to the right of the ambient floor, or
+  /// nil before the first hop.
   let windowDb: Float?
   /// Whether the window level is clearly above the ambient floor. The window
   /// level shows green when true.
@@ -36,54 +40,54 @@ struct WakeHistoryView<MicRing: View, WakeRing: View>: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       if isOn {
-      VStack(alignment: .leading, spacing: 4) {
-        HStack(alignment: .top, spacing: 12) {
-          micRing
-          BarChart(
-            label: "Microphone level, -80 to 0 dBFS",
-            values: micHistory,
-            scale: { ($0 + 80) / 80 },
-            colorFor: { _ in Color(red: 0.5, green: 0.5, blue: 0.74) },
-            height: LevelRing.diameter,
-          )
-          .overlay(alignment: .topLeading) {
-            HStack(spacing: 16) {
-              Text(ambientDb.map { String(format: "%.1f", $0) } ?? "—")
-              Text(windowDb.map { String(format: "%.1f", $0) } ?? "—")
-                .foregroundStyle(gateOpen ? .green : .secondary)
-            }
-            .font(.system(size: 25))
-            .monospacedDigit()
-            .foregroundStyle(.secondary)
-            .opacity(1)
-            .padding(.leading, 4)
-            .allowsHitTesting(false)
-          }
-        }
-      }
-      VStack(alignment: .leading, spacing: 4) {
-        HStack(alignment: .top, spacing: 12) {
-          wakeRing
-          BarChart(
-            label: "Raw wake score, 0 to 1",
-            values: scoreHistory,
-            scale: { $0 },
-            colorFor: { index in
-              index < wakeHistory.count && wakeHistory[index] ? .green : .gray
-            },
-            height: LevelRing.diameter,
-          )
-          .overlay(alignment: .topLeading) {
-            Text(scoreHistory.max().map { String(format: "%.2f", $0) } ?? "—")
+        VStack(alignment: .leading, spacing: 4) {
+          HStack(alignment: .top, spacing: 12) {
+            micRing
+            BarChart(
+              label: "Microphone level, -80 to 0 dBFS",
+              values: micHistory,
+              scale: { ($0 + 80) / 80 },
+              colorFor: { _ in Color(red: 0.5, green: 0.5, blue: 0.74) },
+              height: LevelRing.diameter,
+            )
+            .overlay(alignment: .topLeading) {
+              HStack(spacing: 16) {
+                Text(ambientDb.map { String(format: "%.1f", $0) } ?? "—")
+                Text(windowDb.map { String(format: "%.1f", $0) } ?? "—")
+                  .foregroundStyle(gateOpen ? .green : .secondary)
+              }
               .font(.system(size: 25))
               .monospacedDigit()
-              .foregroundStyle(wakeHistory.contains(true) ? .green : .gray)
+              .foregroundStyle(.secondary)
               .opacity(1)
               .padding(.leading, 4)
               .allowsHitTesting(false)
+            }
           }
         }
-      }
+        VStack(alignment: .leading, spacing: 4) {
+          HStack(alignment: .top, spacing: 12) {
+            wakeRing
+            BarChart(
+              label: "Raw wake score, 0 to 1",
+              values: scoreHistory,
+              scale: { $0 },
+              colorFor: { index in
+                index < wakeHistory.count && wakeHistory[index] ? .green : .gray
+              },
+              height: LevelRing.diameter,
+            )
+            .overlay(alignment: .topLeading) {
+              Text(scoreHistory.max().map { String(format: "%.2f", $0) } ?? "—")
+                .font(.system(size: 25))
+                .monospacedDigit()
+                .foregroundStyle(wakeHistory.contains(true) ? .green : .gray)
+                .opacity(1)
+                .padding(.leading, 4)
+                .allowsHitTesting(false)
+            }
+          }
+        }
       } else {
         micRing
       }

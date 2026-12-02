@@ -90,10 +90,11 @@ final class AudioSessionModel {
 
   /// Sets the category, then activates or deactivates the session when that
   /// differs from `wasActive`. Returns true when activation changed. Called
-  /// from a detached task so the blocking session calls stay off the main actor.
+  /// from a detached task so the blocking session calls stay off the main
+  /// actor.
   /// The async activate/deactivate API is not implemented on macOS, so this
   /// uses the synchronous `setActive`.
-  nonisolated private static func configure(
+  private nonisolated static func configure(
     category: AVAudioSession.Category,
     options: AVAudioSession.CategoryOptions,
     active: Bool,

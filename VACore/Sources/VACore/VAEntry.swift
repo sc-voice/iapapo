@@ -62,6 +62,7 @@ public func transition(
     }
     return (transition(to: state), nil)
   }
-  let notice: VANoun = block == .speechModelNotInstalled ? .attentionNeeded : .requestFailed
+  let notice: VANoun = block == .speechModelNotInstalled ? .attentionNeeded :
+    .requestFailed
   return (Step(state: current, notifications: [notice]), block)
 }

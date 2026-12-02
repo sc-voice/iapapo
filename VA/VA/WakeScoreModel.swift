@@ -24,7 +24,8 @@ final class WakeScoreModel {
   /// Ambient floor in dBFS from the latest score, nil until the first hop.
   private(set) var ambientDb: Float?
 
-  /// Smoothed window level in dBFS from the latest score, nil until the first hop.
+  /// Smoothed window level in dBFS from the latest score, nil until the first
+  /// hop.
   private(set) var windowDb: Float?
 
   /// Whether the window level is at least the gate margin above the ambient
@@ -44,7 +45,7 @@ final class WakeScoreModel {
   /// Probability at or above which a stride counts as a wake word.
   static let wakeLevel = WakeMonitor.defaultWakeLevel
   /// Span of the history charts, in milliseconds.
-  static let historyMs = 2_000
+  static let historyMs = 2000
   /// Events kept for the history charts, derived from the stride period.
   static let historyCount = historyMs / strideMs
   /// True when the `VERBOSE` environment variable is set at launch. Turns on
@@ -59,7 +60,8 @@ final class WakeScoreModel {
   var clockStart = Date()
   /// Raw score per event, newest first.
   private(set) var scoreHistory: [Float] = []
-  /// Whether each event was a wake word, newest first, parallel to `scoreHistory`.
+  /// Whether each event was a wake word, newest first, parallel to
+  /// `scoreHistory`.
   private(set) var wakeHistory: [Bool] = []
   /// Whether the latest event was a wake word.
   private(set) var wakeWord = false
@@ -89,11 +91,14 @@ final class WakeScoreModel {
     if windowAboveAmbient(by: appSettings.ambientWakeDb) { onAboveAmbient?() }
     micHistory = Array(([score.micDb] + micHistory).prefix(Self.historyCount))
     scoreHistory = Array(([raw] + scoreHistory).prefix(Self.historyCount))
-    wakeHistory = Array(([score.wakeWord] + wakeHistory).prefix(Self.historyCount))
+    wakeHistory = Array(([score.wakeWord] + wakeHistory)
+      .prefix(Self.historyCount))
     wakeWord = score.wakeWord
     if Self.verbose {
       let ms = Int(Date().timeIntervalSince(clockStart) * 1000)
-      print("[VA wake] t \(ms) ring \(String(format: "%.1f", ringDb)) bar \(String(format: "%.1f", score.micDb)) raw \(raw) inferred \(shown)")
+      print(
+        "[VA wake] t \(ms) ring \(String(format: "%.1f", ringDb)) bar \(String(format: "%.1f", score.micDb)) raw \(raw) inferred \(shown)",
+      )
     }
   }
 
@@ -119,7 +124,7 @@ final class WakeFeed {
   /// 48 kHz mono Float32, the format `WakeMonitor` expects.
   private static let target = AVAudioFormat(
     commonFormat: .pcmFormatFloat32,
-    sampleRate: 48_000,
+    sampleRate: 48000,
     channels: 1,
     interleaved: false,
   )!
@@ -142,7 +147,12 @@ final class WakeFeed {
   ///   - log: records when the bundled model is missing.
   ///   - agent: receives each wake event from the monitor.
   ///   - settings: supplies the wake monitor's ambient wake margin.
-  init(model: WakeScoreModel, log: EventLog, agent: VAAgent, settings: any AppSettings) {
+  init(
+    model: WakeScoreModel,
+    log: EventLog,
+    agent: VAAgent,
+    settings: any AppSettings,
+  ) {
     self.model = model
     self.log = log
     self.agent = agent
@@ -188,14 +198,22 @@ final class WakeFeed {
           _ = try await monitor.process(chunk)
           // One stride must score within one stride period, or the events lag
           // the audio. Warn once per session.
-          if !warnedOverrun, started.duration(to: .now) > .milliseconds(WakeScoreModel.strideMs) {
+          if !warnedOverrun,
+             started
+             .duration(to: .now) > .milliseconds(WakeScoreModel.strideMs)
+          {
             warnedOverrun = true
             log.warn("wake scoring slower than real time; events will lag")
           }
         } catch {
           let cancelled = Task.isCancelled
-          let levelDb = chunk.isEmpty ? -160 : Float(10 * log10(max(chunk.reduce(0) { $0 + Double($1 * $1) } / Double(chunk.count), 1e-16)))
-          print("[VA wake] scoring error: \(error) taskCancelled \(cancelled) chunk \(chunk.count) samples \(String(format: "%.1f", levelDb)) dBFS")
+          let levelDb = chunk.isEmpty ? -160 : Float(10 * log10(max(
+            chunk.reduce(0) { $0 + Double($1 * $1) } / Double(chunk.count),
+            1e-16,
+          )))
+          print(
+            "[VA wake] scoring error: \(error) taskCancelled \(cancelled) chunk \(chunk.count) samples \(String(format: "%.1f", levelDb)) dBFS",
+          )
           print(Thread.callStackSymbols.prefix(12).joined(separator: "\n"))
         }
       }
@@ -234,7 +252,7 @@ final class WakeFeed {
     var source = buffer
     // 48 kHz non-interleaved Float32 is read as channel 0 directly, the same
     // channel the mic ring reads. Anything else goes through the converter.
-    let direct = buffer.format.sampleRate == 48_000
+    let direct = buffer.format.sampleRate == 48000
       && buffer.format.commonFormat == .pcmFormatFloat32
       && !buffer.format.isInterleaved
     if !direct {
@@ -243,7 +261,7 @@ final class WakeFeed {
       }
       guard let converter else { return [] }
       let capacity = AVAudioFrameCount(
-        Double(buffer.frameLength) * 48_000 / buffer.format.sampleRate
+        Double(buffer.frameLength) * 48000 / buffer.format.sampleRate,
       ) + 16
       guard let output = AVAudioPCMBuffer(
         pcmFormat: Self.target,
@@ -267,9 +285,11 @@ final class WakeFeed {
         return []
       }
       source = output
-    } else {
-    }
+    } else {}
     guard let data = source.floatChannelData?[0] else { return [] }
-    return Array(UnsafeBufferPointer(start: data, count: Int(source.frameLength)))
+    return Array(UnsafeBufferPointer(
+      start: data,
+      count: Int(source.frameLength),
+    ))
   }
 }

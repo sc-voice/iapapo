@@ -2,7 +2,8 @@ import SwiftUI
 import VACore
 
 /// One credited source, read from `attribution.json` in the app bundle. Its
-/// fields follow `media/attribution.json`, the file that is copied into the app.
+/// fields follow `media/attribution.json`, the file that is copied into the
+/// app.
 struct Attribution: Codable, Identifiable, Equatable {
   let file: String
   let title: String
@@ -21,11 +22,15 @@ struct Attribution: Codable, Identifiable, Equatable {
     case licenseURL = "license_url"
   }
 
-  /// Reads every entry in the bundled `attribution.json`. Returns none, and logs,
+  /// Reads every entry in the bundled `attribution.json`. Returns none, and
+  /// logs,
   /// when the file is missing or unreadable.
   /// - Returns: the credited sources, in file order.
   static func load() -> [Attribution] {
-    guard let url = Bundle.main.url(forResource: "attribution", withExtension: "json") else {
+    guard let url = Bundle.main.url(
+      forResource: "attribution",
+      withExtension: "json",
+    ) else {
       VALogger.log.error("attribution.json missing from bundle")
       return []
     }
@@ -33,13 +38,15 @@ struct Attribution: Codable, Identifiable, Equatable {
       let data = try Data(contentsOf: url)
       return try JSONDecoder().decode([Attribution].self, from: data)
     } catch {
-      VALogger.log.error("attribution.json unreadable: \(error.localizedDescription)")
+      VALogger.log
+        .error("attribution.json unreadable: \(error.localizedDescription)")
       return []
     }
   }
 }
 
-/// One credited source: its title, creator, license, source link, and license text when present.
+/// One credited source: its title, creator, license, source link, and license
+/// text when present.
 struct AttributionRow: View {
   let entry: Attribution
 

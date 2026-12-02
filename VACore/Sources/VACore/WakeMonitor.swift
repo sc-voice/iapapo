@@ -31,13 +31,14 @@ public struct WakeScore: Sendable, Equatable {
 /// Each event carries the current wake probability, the microphone level of the
 /// latest chunk, and the ambient floor. The current probability changes only
 /// when a window completes. Feed it microphone buffers as they arrive, in any
-/// sizes. It applies no threshold: the caller decides what counts as a detection.
+/// sizes. It applies no threshold: the caller decides what counts as a
+/// detection.
 ///
 /// It also tracks the ambient floor, updated once per 0.25 s hop with a 1.5 s
 /// half-life, and the gate state reported in each event.
 public struct WakeMonitor {
   /// Samples per ambient hop at 48 kHz: 0.25 s.
-  private static let hopSamples = 12_000
+  private static let hopSamples = 12000
   /// Starting ambient floor in dBFS, a typical quiet room, before any hop.
   public static let ambientSilenceDb: Float = -80
   /// Share of the gap to each new hop level. 1 - 0.5^(0.25 / 1.5), about 0.109.
@@ -46,7 +47,8 @@ public struct WakeMonitor {
   private let scorer: WakeScorer
   /// Samples between window starts at 16 kHz.
   private let stride: Int
-  /// Probability at or above which, with the gate open, an event's `wakeWord` is true.
+  /// Probability at or above which, with the gate open, an event's `wakeWord`
+  /// is true.
   private let wakeLevel: Float
   /// Source of the gate margin, read on each window.
   private let settings: any AppSettings
@@ -61,7 +63,8 @@ public struct WakeMonitor {
   private var currentProbability: Float = 0
   /// RMS level in dBFS of the most recent chunk, -160 when silent.
   private var micDb: Float = -160
-  /// Ambient floor in dBFS, starting at `ambientSilenceDb` and smoothed per hop.
+  /// Ambient floor in dBFS, starting at `ambientSilenceDb` and smoothed per
+  /// hop.
   private var ambientDb: Float? = WakeMonitor.ambientSilenceDb
   /// Share of the gap to each new hop level, with a half-life equal to the
   /// window duration.
@@ -73,7 +76,8 @@ public struct WakeMonitor {
   private var hopSquares: Double = 0
   private var hopCount = 0
   /// Gate state. Open when `windowDb` exceeds `ambientDb` by at least
-  /// `settings.ambientWakeDb`. Starts open until the first window is scored. The ambient
+  /// `settings.ambientWakeDb`. Starts open until the first window is scored.
+  /// The ambient
   /// floor does not yet freeze while the gate is open.
   private var gateOpen = true
   /// Decides which scores produce an event.
@@ -98,11 +102,14 @@ public struct WakeMonitor {
   public static let defaultAmbientWakeDb: Float = 6
 
   /// - Parameters:
-  ///   - scorer: the scorer whose model and window probability the monitor uses.
+  ///   - scorer: the scorer whose model and window probability the monitor
+  /// uses.
   ///   - strideMs: milliseconds between window starts, and between events. Must
-  ///   be a positive multiple of 10 ms, the frame period, so frames align across
+  ///   be a positive multiple of 10 ms, the frame period, so frames align
+  /// across
   ///   strides. Defaults to `trainingStrideMs`.
-  ///   - wakeLevel: probability at or above which, with the gate open, an event's
+  ///   - wakeLevel: probability at or above which, with the gate open, an
+  /// event's
   ///   `wakeWord` is true.
   ///   - settings: supplies the dB the window level must rise above the ambient
   ///   floor to open the gate, read on each window.
@@ -116,7 +123,7 @@ public struct WakeMonitor {
   ) {
     precondition(
       strideMs > 0 && strideMs % 10 == 0,
-      "strideMs \(strideMs) must be a positive multiple of 10"
+      "strideMs \(strideMs) must be a positive multiple of 10",
     )
     let stride = strideMs * LogMelFrontEnd.sampleRate / 1000
     self.scorer = scorer
@@ -125,17 +132,19 @@ public struct WakeMonitor {
     self.stride = stride
     cutter = HopCutter(hopLength: stride)
     window = SlidingWindow(length: scorer.windowLength, step: stride)
-    let windowSeconds = Double(scorer.windowLength) / Double(LogMelFrontEnd.sampleRate)
-    let hopSeconds = Double(Self.hopSamples) / 48_000
+    let windowSeconds = Double(scorer.windowLength) /
+      Double(LogMelFrontEnd.sampleRate)
+    let hopSeconds = Double(Self.hopSamples) / 48000
     windowAlpha = Float(1 - pow(0.5, hopSeconds / (windowSeconds / 2)))
     self.rule = rule
     let (scoreStream, scoreContinuation) = AsyncStream.makeStream(
       of: WakeScore.self,
-      bufferingPolicy: .bufferingNewest(64)
+      bufferingPolicy: .bufferingNewest(64),
     )
     scores = scoreStream
     scoreOut = scoreContinuation
-    let (eventStream, eventContinuation) = AsyncStream.makeStream(of: VAEvent.self)
+    let (eventStream, eventContinuation) = AsyncStream
+      .makeStream(of: VAEvent.self)
     events = eventStream
     eventOut = eventContinuation
   }
@@ -156,7 +165,7 @@ public struct WakeMonitor {
     accumulateHop(chunk)
     var events: [WakeScore] = []
     for hop in cutter.process(resampler.process(chunk)) {
-      events.append(try await advance(hop: hop))
+      try await events.append(advance(hop: hop))
     }
     return events
   }
@@ -168,7 +177,7 @@ public struct WakeMonitor {
   public mutating func flush() async throws -> [WakeScore] {
     var events: [WakeScore] = []
     for hop in cutter.process(resampler.flush()) {
-      events.append(try await advance(hop: hop))
+      try await events.append(advance(hop: hop))
     }
     try await scoreWindows(window.process(cutter.flush()))
     return events

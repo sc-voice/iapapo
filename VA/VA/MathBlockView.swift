@@ -14,43 +14,43 @@ struct MathBlockView: View {
 }
 
 #if canImport(UIKit)
-import UIKit
+  import UIKit
 
-private struct MathLabelRepresentable: UIViewRepresentable {
-  let latex: String
+  private struct MathLabelRepresentable: UIViewRepresentable {
+    let latex: String
 
-  func makeUIView(context: Context) -> MTMathUILabel {
-    let label = MTMathUILabel(frame: .zero)
-    label.labelMode = .display
-    label.fontSize = 20
-    label.textColor = .label
-    label.textAlignment = .left
-    label.latex = latex
-    return label
+    func makeUIView(context _: Context) -> MTMathUILabel {
+      let label = MTMathUILabel(frame: .zero)
+      label.labelMode = .display
+      label.fontSize = 20
+      label.textColor = .label
+      label.textAlignment = .left
+      label.latex = latex
+      return label
+    }
+
+    func updateUIView(_ label: MTMathUILabel, context _: Context) {
+      label.latex = latex
+    }
   }
-
-  func updateUIView(_ label: MTMathUILabel, context: Context) {
-    label.latex = latex
-  }
-}
 #else
-import AppKit
+  import AppKit
 
-private struct MathLabelRepresentable: NSViewRepresentable {
-  let latex: String
+  private struct MathLabelRepresentable: NSViewRepresentable {
+    let latex: String
 
-  func makeNSView(context: Context) -> MTMathUILabel {
-    let label = MTMathUILabel(frame: .zero)
-    label.labelMode = .display
-    label.fontSize = 20
-    label.textColor = .labelColor
-    label.textAlignment = .left
-    label.latex = latex
-    return label
+    func makeNSView(context _: Context) -> MTMathUILabel {
+      let label = MTMathUILabel(frame: .zero)
+      label.labelMode = .display
+      label.fontSize = 20
+      label.textColor = .labelColor
+      label.textAlignment = .left
+      label.latex = latex
+      return label
+    }
+
+    func updateNSView(_ label: MTMathUILabel, context _: Context) {
+      label.latex = latex
+    }
   }
-
-  func updateNSView(_ label: MTMathUILabel, context: Context) {
-    label.latex = latex
-  }
-}
 #endif

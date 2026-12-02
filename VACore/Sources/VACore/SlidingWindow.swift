@@ -2,7 +2,8 @@ import Foundation
 
 /// Cuts a 16 kHz stream into the scoring windows the model was trained on.
 ///
-/// Window `k` is the samples `[step * k, step * k + length)` of the stream. With
+/// Window `k` is the samples `[step * k, step * k + length)` of the stream.
+/// With
 /// the default step, that is the grid `train.py` scores.
 /// A window is emitted as soon as the stream has reached its last sample.
 /// Windows are not padded at the end,

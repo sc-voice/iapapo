@@ -21,7 +21,11 @@ private func nouns(_ events: [VAEvent]) -> [VANoun] {
   #expect(nouns(agent.react(to: VAEvent(action: .enable, noun: .voiceAgent)))
     == [.agentEnabled])
   // The listen timeout reaches idle by set, so the test does the same.
-  _ = agent.react(to: VAEvent(action: .set, noun: .voiceAgentState, value: VAState.idle.rawValue))
+  _ = agent.react(to: VAEvent(
+    action: .set,
+    noun: .voiceAgentState,
+    value: VAState.idle.rawValue,
+  ))
   #expect(agent.state == .idle)
   #expect(nouns(agent.react(to: .sensed(.wakeup))) == [.wakeWordHeard, .wakeup])
   #expect(agent.state == .listening)
@@ -30,7 +34,11 @@ private func nouns(_ events: [VAEvent]) -> [VANoun] {
 @MainActor
 @Test func enableWithoutMicGoesToIdle() {
   let agent = VAAgent(actors: [])
-  #expect(agent.react(to: VAEvent(action: .set, noun: .micAvailable, value: "false")).isEmpty)
+  #expect(agent.react(to: VAEvent(
+    action: .set,
+    noun: .micAvailable,
+    value: "false",
+  )).isEmpty)
   #expect(nouns(agent.react(to: VAEvent(action: .enable, noun: .voiceAgent)))
     == [.agentEnabled])
   #expect(agent.state == .idle)
@@ -88,8 +96,10 @@ private func nouns(_ events: [VAEvent]) -> [VANoun] {
   let agent = VAAgent(actors: [first, second])
   agent.send(VAEvent(action: .enable, noun: .voiceAgent))
   agent.send(.sensed(.wakeup))
-  // Enable gives agentEnabled and leaves the agent idle. The wake word gives wakeWordHeard, then the acknowledgement wakeup.
-  // Bounded at 1 s, so a missing output fails here instead of waiting out the 60 s listen timeout.
+  // Enable gives agentEnabled and leaves the agent idle. The wake word gives
+  // wakeWordHeard, then the acknowledgement wakeup.
+  // Bounded at 1 s, so a missing output fails here instead of waiting out the
+  // 60 s listen timeout.
   let deadline = ContinuousClock.now.advanced(by: .seconds(1))
   while await first.performed.count < 3 && ContinuousClock.now < deadline {
     await Task.yield()
@@ -98,7 +108,10 @@ private func nouns(_ events: [VAEvent]) -> [VANoun] {
   let secondNouns = await nouns(second.performed)
   if firstNouns.count < 3 || secondNouns.count < 3 {
     // Debug: which outputs arrived before the timeout, and the agent state.
-    Issue.record("timed out after 1 s: first=\(firstNouns) second=\(secondNouns) state=\(agent.state)")
+    Issue
+      .record(
+        "timed out after 1 s: first=\(firstNouns) second=\(secondNouns) state=\(agent.state)",
+      )
     return
   }
   #expect(firstNouns == [.agentEnabled, .wakeWordHeard, .wakeup])

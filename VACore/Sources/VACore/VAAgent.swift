@@ -17,7 +17,8 @@ public final class VAAgent {
   private let inputContinuation: VAEventStream.Continuation
   /// Whether the mic can be used. Without it, enabling goes to idle.
   private var micAvailable = true
-  /// Read on each start of the listen timeout, so Settings changes apply at once.
+  /// Read on each start of the listen timeout, so Settings changes apply at
+  /// once.
   private let settings: any AppSettings
   /// Sends idle when the listen timeout ends. Replaced on each signal.
   private var listenWatch: Task<Void, Never>?
@@ -26,7 +27,10 @@ public final class VAAgent {
   /// - Parameters:
   ///   - actors: every actor that receives each output event.
   ///   - settings: supplies the listen timeout.
-  public init(actors: [any VAActor], settings: any AppSettings = FixedSettings()) {
+  public init(
+    actors: [any VAActor],
+    settings: any AppSettings = FixedSettings(),
+  ) {
     self.actors = actors
     self.settings = settings
     let (stream, continuation) = VAEventStream.makeStream()
@@ -41,7 +45,8 @@ public final class VAAgent {
     inputContinuation.yield(event)
   }
 
-  /// Reacts to each queued event in order, performing each output on every actor
+  /// Reacts to each queued event in order, performing each output on every
+  /// actor
   /// before the next event. Runs for the life of the agent.
   /// - Parameter events: the queued input.
   private func consume(_ events: VAEventStream) async {
@@ -58,10 +63,12 @@ public final class VAAgent {
   /// - `set` moves to the state named by its value, with that state's entry
   ///   notification. Setting the current state does nothing.
   /// - `notify` is passed to the actors unchanged.
-  /// - `sensed`, `enable` and `disable` follow the transition table. An inactive
+  /// - `sensed`, `enable` and `disable` follow the transition table. An
+  /// inactive
   ///   agent ignores `sensed`, so only `enable` activates it. A wake word
   ///   acknowledges in any state where it is heard.
-  /// - `done` is an output, so it is ignored: the agent never answers its own output.
+  /// - `done` is an output, so it is ignored: the agent never answers its own
+  /// output.
   /// - Parameter event: the next event.
   /// - Returns: the output events to perform, possibly none.
   func react(to event: VAEvent) -> [VAEvent] {
@@ -80,8 +87,8 @@ public final class VAAgent {
       else { return [] }
       return apply(transition(to: target))
     case .sensed, .enable, .disable:
-      if state == .inactive && event.action == .sensed { return [] }
-      if state == .inactive && event.action == .enable && !micAvailable {
+      if state == .inactive, event.action == .sensed { return [] }
+      if state == .inactive, event.action == .enable, !micAvailable {
         return apply(transition(to: .idle, notify: [.agentEnabled]))
       }
       var outputs = apply(transition(from: state, on: event))
@@ -94,14 +101,16 @@ public final class VAAgent {
     }
   }
 
-  /// Records a signal above the wake threshold. While listening, it restarts the
+  /// Records a signal above the wake threshold. While listening, it restarts
+  /// the
   /// listen timeout.
   public func heard() {
     guard state == .listening else { return }
     startListenWatch()
   }
 
-  /// Moves to the step's state and returns its notifications as outputs. Entering
+  /// Moves to the step's state and returns its notifications as outputs.
+  /// Entering
   /// listening starts the listen timeout; leaving it cancels the timeout.
   /// - Parameter step: the transition to apply.
   /// - Returns: one `notify` event per notification, in order.
@@ -115,7 +124,8 @@ public final class VAAgent {
     return step.notifications.map { VAEvent(action: .notify, noun: $0) }
   }
 
-  /// Restarts the listen timeout. When it ends, the agent sends itself a `set` to
+  /// Restarts the listen timeout. When it ends, the agent sends itself a `set`
+  /// to
   /// idle.
   private func startListenWatch() {
     listenWatch?.cancel()
@@ -123,7 +133,11 @@ public final class VAAgent {
     listenWatch = Task {
       try? await Task.sleep(for: timeout)
       guard !Task.isCancelled else { return }
-      send(VAEvent(action: .set, noun: .voiceAgentState, value: VAState.idle.rawValue))
+      send(VAEvent(
+        action: .set,
+        noun: .voiceAgentState,
+        value: VAState.idle.rawValue,
+      ))
     }
   }
 }

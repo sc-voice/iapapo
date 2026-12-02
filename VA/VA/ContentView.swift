@@ -17,6 +17,7 @@ struct ContentView: View {
   private var availability: Availability {
     Availability(microphone: !microphone.isDenied, speech: speech.availability)
   }
+
   @State private var log: EventLog
   @State private var cues: CuePlayer
   @State private var session: AudioSessionModel
@@ -35,12 +36,14 @@ struct ContentView: View {
   /// Shows the speech model download sheet when entry is refused only for a
   /// missing model.
   @State private var showDownload = false
-  /// Shown at launch when there are no providers and Apple Intelligence is not active.
+  /// Shown at launch when there are no providers and Apple Intelligence is not
+  /// active.
   @State private var showAppleAlert = false
   /// The state the user tried to enter, retried once the model is installed.
   @State private var pendingState: VAState?
   @Environment(\.scenePhase) private var scenePhase
-  @AppStorage(UserDefaultsSettings.enableWakeWordKey) private var enableWakeWord = false
+  @AppStorage(UserDefaultsSettings
+    .enableWakeWordKey) private var enableWakeWord = false
 
   init() {
     let log = appLog
@@ -55,7 +58,12 @@ struct ContentView: View {
     wakeScores.onAboveAmbient = { agent.heard() }
     agent.send(VAEvent(action: .set, noun: .micAvailable,
                        value: microphone.isDenied ? "false" : "true"))
-    let wake = WakeFeed(model: wakeScores, log: log, agent: agent, settings: appSettings)
+    let wake = WakeFeed(
+      model: wakeScores,
+      log: log,
+      agent: agent,
+      settings: appSettings,
+    )
     // Every captured buffer goes to the analyzer, the sample recorder and the
     // wake scorer. Each drops it when idle.
     microphone.onBuffer = { [weak microphone] buffer in
@@ -162,7 +170,8 @@ struct ContentView: View {
   }
 
   /// Disables or enables the voice agent, then enters the matching state so the
-  /// mic and cues follow. Enabling is skipped when entry is refused, so the agent
+  /// mic and cues follow. Enabling is skipped when entry is refused, so the
+  /// agent
   /// stays inactive.
   private func toggleAgent() {
     if chatState != .inactive {
@@ -172,7 +181,11 @@ struct ContentView: View {
     }
     // Enabling goes to idle, the keyboard-first state.
     let target: VAState = .idle
-    let entry = VACore.transition(to: target, from: chatState, availability: availability)
+    let entry = VACore.transition(
+      to: target,
+      from: chatState,
+      availability: availability,
+    )
     if entry.block == nil {
       voiceAgent.send(VAEvent(action: .enable, noun: .voiceAgent))
     }
@@ -227,16 +240,18 @@ struct ContentView: View {
     // The mic opens after the entry cue ends, so the recognizer doesn't hear
     // the cue's own speech.
     Task {
-      // The mic and recognizer need the session category and activation in place.
+      // The mic and recognizer need the session category and activation in
+      // place.
       await sessionApplied.value
       await cues.untilSilent()
       // Skip if the chat has moved on while the cue played.
       guard chatState == step.state else { return }
       microphone.start()
       if step.state == .listening { speech.start() }
-      // The wake word needs the mic, so it stays off when the mic is denied or the
+      // The wake word needs the mic, so it stays off when the mic is denied or
+      // the
       // setting is off.
-      if enableWakeWord && !microphone.isDenied { wake.start() }
+      if enableWakeWord, !microphone.isDenied { wake.start() }
     }
   }
 
@@ -244,34 +259,35 @@ struct ContentView: View {
     TabView {
       Tab("Home", systemImage: "house") {
         BackgroundWrapper {
-        HomeView(
-          state: chatState,
-          microphone: microphone,
-          speech: speech,
-          wakeScores: wakeScores,
-          onMicTap: toggleAgent,
-          onSelect: select,
-        )
-        // The prompt is at the top, so the keyboard should not move the Home layout.
-        .ignoresSafeArea(.keyboard)
+          HomeView(
+            state: chatState,
+            microphone: microphone,
+            speech: speech,
+            wakeScores: wakeScores,
+            onMicTap: toggleAgent,
+            onSelect: select,
+          )
+          // The prompt is at the top, so the keyboard should not move the Home
+          // layout.
+          .ignoresSafeArea(.keyboard)
         }
       }
       Tab("Developer", systemImage: "hammer") {
         BackgroundWrapper {
-        DeveloperView(
-          chatState: chatState,
-          microphone: microphone,
-          cues: cues,
-          log: log,
-          session: session,
-          speech: speech,
-          wakeScores: wakeScores,
-          speaker: speaker,
-          prompt: speech.transcript,
-          onSelect: enter,
-          onBeginClip: beginClip,
-          onEndClip: endClip,
-        )
+          DeveloperView(
+            chatState: chatState,
+            microphone: microphone,
+            cues: cues,
+            log: log,
+            session: session,
+            speech: speech,
+            wakeScores: wakeScores,
+            speaker: speaker,
+            prompt: speech.transcript,
+            onSelect: enter,
+            onBeginClip: beginClip,
+            onEndClip: endClip,
+          )
         }
       }
       Tab("Settings", systemImage: "gear") {
@@ -308,7 +324,7 @@ struct ContentView: View {
     }
     .onReceive(NotificationCenter.default
       .publisher(for: AVAudioSession.resumptionRecommendationNotification))
-    { note in
+    { _ in
       log.info("interruption: resumption recommended")
       session.setInterrupted(false)
     }
@@ -319,12 +335,18 @@ struct ContentView: View {
     }
     .task {
       await speech.refreshStatus()
-      // With no providers and Apple Intelligence not active, ask the user to enable it.
-      if LLMProviderStore.load().isEmpty, AppleFoundationModelsClient.unavailableMessage != nil {
+      // With no providers and Apple Intelligence not active, ask the user to
+      // enable it.
+      if LLMProviderStore.load().isEmpty,
+         AppleFoundationModelsClient.unavailableMessage != nil
+      {
         showAppleAlert = true
       }
     }
-    .alert("Enable Apple Intelligence in Settings.", isPresented: $showAppleAlert) {
+    .alert(
+      "Enable Apple Intelligence in Settings.",
+      isPresented: $showAppleAlert,
+    ) {
       Button("OK") {}
     }
     .onChange(of: scenePhase) { _, phase in
@@ -371,14 +393,17 @@ struct HomeView: View {
   let onSelect: (VAState) -> Void
   /// Whether the arrow and icon bar are visible.
   @State private var barShown = true
-  /// Whether the pointer is over the mic button while the agent is inactive. The
+  /// Whether the pointer is over the mic button while the agent is inactive.
+  /// The
   /// bar then shows the one state the user can enter: idle.
   @State private var barHovered = false
   /// The 10-second countdown that hides the icon bar. Any show restarts it.
   @State private var iconbarCountdown: Task<Void, Never>?
-  /// The state a bar tap asked for. Its state change does not show the bar again.
+  /// The state a bar tap asked for. Its state change does not show the bar
+  /// again.
   @State private var tappedTarget: VAState?
-  /// Whether accessibility focus is inside the icon bar. Focus keeps the bar open.
+  /// Whether accessibility focus is inside the icon bar. Focus keeps the bar
+  /// open.
   @AccessibilityFocusState private var barFocused: Bool
   /// The icon button that holds accessibility focus, if any.
   @AccessibilityFocusState private var focusedIcon: VAState?
@@ -397,18 +422,26 @@ struct HomeView: View {
   static let promptIdleTime = Duration.milliseconds(500)
   /// The turn shown above the prompt. A new submit replaces it.
   @State private var currentTurn: ChatTurn?
-  /// The default provider, as chosen in Settings. Its default model is on the provider.
-  @AppStorage(LLMProviderStore.defaultProviderKey) private var defaultProviderID = ""
+  /// The default provider, as chosen in Settings. Its default model is on the
+  /// provider.
+  @AppStorage(LLMProviderStore
+    .defaultProviderKey) private var defaultProviderID = ""
   /// The provider that writes the turn summary, as chosen in Settings.
-  @AppStorage(LLMProviderStore.summaryProviderKey) private var summaryProviderID = LLMProvider.appleFoundationModels.id
+  @AppStorage(LLMProviderStore
+    .summaryProviderKey) private var summaryProviderID = LLMProvider
+      .appleFoundationModels.id
   /// Whether a new turn summary is spoken aloud, as chosen in Settings.
-  @AppStorage(UserDefaultsSettings.speakSummaryKey) private var speakSummary = true
-  @AppStorage(UserDefaultsSettings.showMicLevelKey) private var showMicLevel = false
+  @AppStorage(UserDefaultsSettings.speakSummaryKey) private var speakSummary =
+    true
+  @AppStorage(UserDefaultsSettings.showMicLevelKey) private var showMicLevel =
+    false
   @Environment(\.openURL) private var openURL
-  /// True when the last reply failed because Apple's on-device model is off, so the Settings button shows.
+  /// True when the last reply failed because Apple's on-device model is off, so
+  /// the Settings button shows.
   @State private var offerSettings = false
 
-  /// Sends the prompt to the default provider and model as a new turn, replacing
+  /// Sends the prompt to the default provider and model as a new turn,
+  /// replacing
   /// `currentTurn`. The reply arrives in one piece; errors show as the reply.
   private func submitPrompt() {
     let text = promptEntry.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -418,18 +451,27 @@ struct HomeView: View {
     offerSettings = false
     promptEntry = ""
     turn.beginThinking()
-    // The agent thinks while the reply is pending, then returns to the state it was in.
+    // The agent thinks while the reply is pending, then returns to the state it
+    // was in.
     let previous = state
-    voiceAgent.send(VAEvent(action: .set, noun: .voiceAgentState, value: VAState.thinking.rawValue))
+    voiceAgent.send(VAEvent(
+      action: .set,
+      noun: .voiceAgentState,
+      value: VAState.thinking.rawValue,
+    ))
     let providers = LLMProviderStore.load()
-    guard let provider = providers.first(where: { $0.id == defaultProviderID }) ?? providers.first else {
+    guard let provider = providers
+      .first(where: { $0.id == defaultProviderID }) ?? providers.first
+    else {
       turn.updateReply("Error: no LLM provider is configured.")
       turn.finish()
       restoreAgentState(previous)
       return
     }
-    // A separate summary provider also gets the prompt, when it differs from the default.
-    if let summaryProvider = providers.first(where: { $0.id == summaryProviderID }),
+    // A separate summary provider also gets the prompt, when it differs from
+    // the default.
+    if let summaryProvider = providers
+      .first(where: { $0.id == summaryProviderID }),
       summaryProvider.id != provider.id
     {
       submitSummary(text, to: summaryProvider, for: turn)
@@ -437,7 +479,7 @@ struct HomeView: View {
     let model = provider.resolvedDefaultModel
     Task {
       do {
-        turn.updateReply(try await provider.send(text, model: model))
+        try await turn.updateReply(provider.send(text, model: model))
       } catch {
         turn.updateReply("Error: \(error.localizedDescription)")
         if case .appleModelUnavailable? = error as? LLMClientError {
@@ -449,13 +491,18 @@ struct HomeView: View {
     }
   }
 
-  /// Sends the prompt to the summary provider. Its reply becomes the turn's summary,
+  /// Sends the prompt to the summary provider. Its reply becomes the turn's
+  /// summary,
   /// and is spoken when Speak Summary is on. Errors show as the summary.
   /// - Parameters:
   ///   - text: the prompt to summarize.
   ///   - provider: the summary provider.
   ///   - turn: the turn whose summary is set.
-  private func submitSummary(_ text: String, to provider: LLMProvider, for turn: ChatTurn) {
+  private func submitSummary(
+    _ text: String,
+    to provider: LLMProvider,
+    for turn: ChatTurn,
+  ) {
     let model = provider.resolvedDefaultModel
     Task {
       do {
@@ -468,12 +515,17 @@ struct HomeView: View {
     }
   }
 
-  /// Speaks a summary as soon as it arrives. The agent is `.speaking` while it plays,
+  /// Speaks a summary as soon as it arrives. The agent is `.speaking` while it
+  /// plays,
   /// then returns to the state it was in.
   /// - Parameter summary: the text to speak.
   private func speakSummaryNow(_ summary: String) {
     let previous = state
-    voiceAgent.send(VAEvent(action: .set, noun: .voiceAgentState, value: VAState.speaking.rawValue))
+    voiceAgent.send(VAEvent(
+      action: .set,
+      noun: .voiceAgentState,
+      value: VAState.speaking.rawValue,
+    ))
     voiceSpeaker.say(summary) {
       restoreAgentState(previous)
     }
@@ -481,13 +533,18 @@ struct HomeView: View {
 
   /// Sends the agent back to `state` after a reply finishes.
   private func restoreAgentState(_ state: VAState) {
-    voiceAgent.send(VAEvent(action: .set, noun: .voiceAgentState, value: state.rawValue))
+    voiceAgent.send(VAEvent(
+      action: .set,
+      noun: .voiceAgentState,
+      value: state.rawValue,
+    ))
   }
 
   /// How long the icon bar stays visible after the last show, in seconds.
   static let iconbarTimeout = Duration.seconds(2)
 
-  /// Shows the icon bar and restarts the countdown. When the countdown ends, the
+  /// Shows the icon bar and restarts the countdown. When the countdown ends,
+  /// the
   /// bar hides.
   private func showBar() {
     iconbarCountdown?.cancel()
@@ -505,10 +562,14 @@ struct HomeView: View {
   private func focusFirstIcon() {
     // A tap from inactive goes to idle, so the bar will show idle's icons.
     let from: VAState = state == .inactive ? .idle : state
-    guard let first = AgentView.permittedNext(from: from, micAvailable: !microphone.isDenied).first else { return }
+    guard let first = AgentView.permittedNext(
+      from: from,
+      micAvailable: !microphone.isDenied,
+    ).first else { return }
     Task {
       try? await Task.sleep(for: .milliseconds(350))
-      // Leaving the prompt dismisses the keyboard; focus moves to the first icon.
+      // Leaving the prompt dismisses the keyboard; focus moves to the first
+      // icon.
       promptFocused = false
       keyboardIcon = first
       focusedIcon = first
@@ -531,7 +592,8 @@ struct HomeView: View {
     }
   }
 
-  /// Hides the icon bar at once and cancels the countdown. Used when a bar button
+  /// Hides the icon bar at once and cancels the countdown. Used when a bar
+  /// button
   /// is tapped.
   private func hideBar() {
     iconbarCountdown?.cancel()
@@ -570,7 +632,8 @@ struct HomeView: View {
             if state == .inactive { onMicTap() }
             focusFirstIcon()
           },
-          ringOpen: wakeScores.windowAboveAmbient(by: appSettings.ambientWakeDb),
+          ringOpen: wakeScores
+            .windowAboveAmbient(by: appSettings.ambientWakeDb),
           showRing: showMicLevel,
           damping: 0.3,
         )
@@ -583,21 +646,28 @@ struct HomeView: View {
         // The gap sits inside the bar, so a hidden bar adds no width and the
         // button stays centered.
         // Faded-out bars leave the layout, so the button recenters.
-        if barShown && (state != .inactive || barHovered) {
+        if barShown, state != .inactive || barHovered {
           HStack(spacing: 0) {
             Image(systemName: "arrow.right")
               .font(.title)
               .foregroundStyle(.blue)
-            AgentView(state: state, micAvailable: !microphone.isDenied, focusedIcon: $focusedIcon, keyboardIcon: $keyboardIcon, onSelect: { target in
-              tappedTarget = target
-              hideBar()
-              onSelect(target)
-            })
+            AgentView(
+              state: state,
+              micAvailable: !microphone.isDenied,
+              focusedIcon: $focusedIcon,
+              keyboardIcon: $keyboardIcon,
+              onSelect: { target in
+                tappedTarget = target
+                hideBar()
+                onSelect(target)
+              },
+            )
           }
           .padding(.leading, 24)
           .transition(.opacity)
           .accessibilityFocused($barFocused)
-          // While the pointer is over the bar, the countdown is paused. It restarts
+          // While the pointer is over the bar, the countdown is paused. It
+          // restarts
           // at the full timeout when the pointer leaves.
           .onHover { hovering in
             if hovering {
@@ -613,7 +683,8 @@ struct HomeView: View {
       if state != .inactive {
         VStack(spacing: 8) {
           // The latest turn, shown above the prompt.
-          // User area: the prompt, typed or moved in from speech. It stays above the turn.
+          // User area: the prompt, typed or moved in from speech. It stays
+          // above the turn.
           HStack(alignment: .center, spacing: 0) {
             Button {
               promptEntry = ""
@@ -628,17 +699,25 @@ struct HomeView: View {
             .buttonStyle(.plain)
             .disabled(promptEntry.isEmpty)
             .accessibilityLabel("Clear prompt")
-          TextField("Prompt", text: $promptEntry, selection: $promptSelection, axis: .vertical)
+            TextField(
+              "Prompt",
+              text: $promptEntry,
+              selection: $promptSelection,
+              axis: .vertical,
+            )
             .lineLimit(3 ... 15)
             .textFieldStyle(.roundedBorder)
             .font(.title3)
             .focused($promptFocused)
-            // A second Enter on an empty line (text ending in two newlines) submits.
+            // A second Enter on an empty line (text ending in two newlines)
+            // submits.
             .onChange(of: promptEntry) { _, new in
-              // A line that is only "submit" (from speech or typing) is removed and submits the rest.
+              // A line that is only "submit" (from speech or typing) is removed
+              // and submits the rest.
               var lines = new.components(separatedBy: "\n")
               if let index = lines.firstIndex(where: {
-                $0.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare("submit") == .orderedSame
+                $0.trimmingCharacters(in: .whitespaces)
+                  .caseInsensitiveCompare("submit") == .orderedSame
               }) {
                 lines.remove(at: index)
                 promptEntry = lines.joined(separator: "\n")
@@ -656,7 +735,8 @@ struct HomeView: View {
           }
           if offerSettings {
             Button("Open Settings") {
-              // Opens this app's page in Settings (same as UIApplication.openSettingsURLString).
+              // Opens this app's page in Settings (same as
+              // UIApplication.openSettingsURLString).
               if let url = URL(string: "app-settings:") {
                 openURL(url)
               }
@@ -678,7 +758,8 @@ struct HomeView: View {
     .padding()
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .onAppear { showBar() }
-    // Focus inside the bar holds it open: cancel the hide countdown. Leaving the
+    // Focus inside the bar holds it open: cancel the hide countdown. Leaving
+    // the
     // bar restarts the countdown.
     .onChange(of: barFocused) { _, focused in
       showBar()
@@ -700,7 +781,8 @@ struct HomeView: View {
 }
 
 /// The microphone button that turns the voice agent on and off. The ring shows
-/// the mic level while the mic is on. A spinner replaces the icon while waiting.
+/// the mic level while the mic is on. A spinner replaces the icon while
+/// waiting.
 /// When permission is denied the button is disabled and shows a red outline.
 struct AgentStateButton: View {
   /// The current agent state. The icon follows it while active.
@@ -716,17 +798,21 @@ struct AgentStateButton: View {
   let waiting: Bool
   /// Called when the user taps the button.
   let action: () -> Void
-  /// Whether the window level is above the ambient floor by the gate margin. Only
+  /// Whether the window level is above the ambient floor by the gate margin.
+  /// Only
   /// idle uses it: the ring is green when true and gray otherwise.
   let ringOpen: Bool
-  /// Whether the mic level ring is drawn. The icon color follows the level either way.
+  /// Whether the mic level ring is drawn. The icon color follows the level
+  /// either way.
   let showRing: Bool
-  /// The fraction of the gap to each new mic level closed per update (about every
+  /// The fraction of the gap to each new mic level closed per update (about
+  /// every
   /// 0.1 s). 1 means no damping.
   var damping: Float = 1
   /// The damped level the ring shows.
   @State private var smoothed: Float = -160
-  @AppStorage(UserDefaultsSettings.enableWakeWordKey) private var enableWakeWord = false
+  @AppStorage(UserDefaultsSettings
+    .enableWakeWordKey) private var enableWakeWord = false
 
   /// The level color by dB above the ambient level. Below ambient it is the
   /// foreground. Ambient to +6 dB mixes the foreground toward blue (0 to 0.5);
@@ -746,14 +832,16 @@ struct AgentStateButton: View {
     }
   }
 
-  /// The symbol at `tick`: the moon when inactive, a red ladybug slash when idle
-  /// without the mic, a keyboard when listening without the mic (typing replaces
+  /// The symbol at `tick`: the moon when inactive, a red ladybug slash when
+  /// idle
+  /// without the mic, a keyboard when listening without the mic (typing
+  /// replaces
   /// speech), and the current state's symbol otherwise.
   /// - Parameter tick: the whole second, passed to `AgentView.symbol`.
   private func icon(tick: Int) -> String {
     if state == .inactive { return "moon.zzz" }
-    if denied && state == .idle { return "ladybug.slash" }
-    if denied && state == .listening { return "keyboard" }
+    if denied, state == .idle { return "ladybug.slash" }
+    if denied, state == .listening { return "keyboard" }
     return AgentView.symbol(for: state, tick: tick)
   }
 
@@ -764,24 +852,27 @@ struct AgentStateButton: View {
         let tick = Int(seconds)
         ZStack {
           // Inactive shows no ring; the setting hides it otherwise.
-          if state != .inactive && showRing {
+          if state != .inactive, showRing {
             LevelRing(
               // Idle shows the level only while the window rule holds.
               value: micOn && (state != .idle || ringOpen)
-                ? Double((smoothed - WakeMonitor.ambientSilenceDb) / -WakeMonitor.ambientSilenceDb)
+                ?
+                Double((smoothed - WakeMonitor.ambientSilenceDb) /
+                  -WakeMonitor.ambientSilenceDb)
                 : 0,
               fill: state == .idle && !ringOpen ? .gray : .green,
             )
           }
-          if waiting && !denied {
+          if waiting, !denied {
             ProgressView()
           } else {
             Image(systemName: icon(tick: tick))
               .font(.title)
               .foregroundStyle(
                 denied && state == .idle ? .red
-                  : state == .inactive || denied || (state == .idle && !enableWakeWord) ? .primary
-                  : levelColor
+                  : state == .inactive || denied ||
+                  (state == .idle && !enableWakeWord) ? .primary
+                  : levelColor,
               )
           }
         }
@@ -809,13 +900,16 @@ struct AgentView: View {
   /// Called with the state the user taps.
   let onSelect: (VAState) -> Void
 
-  /// The states the icon bar offers from `state`: the transition table's reachable
+  /// The states the icon bar offers from `state`: the transition table's
+  /// reachable
   /// states, minus thinking (entered by speech, not supported yet). Without the
   /// mic, idle is never offered, since the user types.
   /// - Parameters:
   ///   - state: the current state.
   ///   - micAvailable: whether the mic can be used.
-  static func permittedNext(from state: VAState, micAvailable: Bool) -> [VAState] {
+  static func permittedNext(from state: VAState,
+                            micAvailable: Bool) -> [VAState]
+  {
     let targets = reachable(from: state).filter { $0 != .thinking }
     if micAvailable { return targets }
     return targets.filter { $0 != .idle }
@@ -829,17 +923,25 @@ struct AgentView: View {
       let seconds = context.date.timeIntervalSinceReferenceDate
       let tick = Int(seconds)
       // One full turn every 4 seconds.
-      let spin = Angle.degrees(seconds.truncatingRemainder(dividingBy: 4) / 4 * 360)
+      let spin = Angle
+        .degrees(seconds.truncatingRemainder(dividingBy: 4) / 4 * 360)
       HStack(spacing: 8) {
-        ForEach(Self.permittedNext(from: state, micAvailable: micAvailable), id: \.self) { icon in
+        ForEach(
+          Self.permittedNext(from: state, micAvailable: micAvailable),
+          id: \.self,
+        ) { icon in
           Button {
             onSelect(icon)
           } label: {
-            Image(systemName: Self.barSymbol(for: icon, tick: tick, micAvailable: micAvailable))
-              .font(.title)
-              .contentTransition(.opacity)
-              .rotationEffect(icon == .thinking ? spin : .zero)
-              .foregroundStyle(hoveredIcon == icon ? Color.blue : Color.primary)
+            Image(systemName: Self.barSymbol(
+              for: icon,
+              tick: tick,
+              micAvailable: micAvailable,
+            ))
+            .font(.title)
+            .contentTransition(.opacity)
+            .rotationEffect(icon == .thinking ? spin : .zero)
+            .foregroundStyle(hoveredIcon == icon ? Color.blue : Color.primary)
           }
           .buttonStyle(.plain)
           .onHover { hovering in
@@ -870,7 +972,9 @@ struct AgentView: View {
   ///   - state: the state the button enters.
   ///   - tick: the whole second, passed to `symbol(for:tick:)`.
   ///   - micAvailable: whether the mic can be used.
-  static func barSymbol(for state: VAState, tick: Int, micAvailable: Bool) -> String {
+  static func barSymbol(for state: VAState, tick: Int,
+                        micAvailable: Bool) -> String
+  {
     if micAvailable { return symbol(for: state, tick: tick) }
     switch state {
     case .inactive: return "moon.zzz"

@@ -77,7 +77,7 @@ public struct MarkdownIngester: Sendable {
       labels: ["Markdown", "Artifact"],
       slug: slug,
       lemmas: "",
-      data: data
+      data: data,
     )
   }
 
@@ -105,13 +105,13 @@ public struct MarkdownIngester: Sendable {
 
 /// A minimal parser for the flat `key: value` front matter the docs carry.
 /// Values may be double-quoted or bare (e.g. a date).
-private struct FrontMatter {
+private enum FrontMatter {
   /// Splits `text` into its front-matter fields and body.
   ///
   /// - Throws: `missingFrontMatter` if there are no `---` fences, or
   ///   `malformedFrontMatter` if a non-empty line is not a flat pair.
   static func parse(
-    _ text: String
+    _ text: String,
   ) throws -> (fields: [String: String], body: String) {
     let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
       .map(String.init)
@@ -119,8 +119,9 @@ private struct FrontMatter {
       throw MarkdownIngesterError.missingFrontMatter
     }
     var fence = 1
-    while fence < lines.count
-      && lines[fence].trimmingCharacters(in: .whitespaces) != "---" {
+    while fence < lines.count,
+          lines[fence].trimmingCharacters(in: .whitespaces) != "---"
+    {
       fence += 1
     }
     guard fence < lines.count else {
@@ -137,7 +138,7 @@ private struct FrontMatter {
         .trimmingCharacters(in: .whitespaces)
       var value = String(trimmed[trimmed.index(after: colon)...])
         .trimmingCharacters(in: .whitespaces)
-      if value.count >= 2 && value.hasPrefix("\"") && value.hasSuffix("\"") {
+      if value.count >= 2, value.hasPrefix("\""), value.hasSuffix("\"") {
         value = String(value.dropFirst().dropLast())
       }
       guard !key.isEmpty else {

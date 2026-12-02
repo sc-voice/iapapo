@@ -26,8 +26,10 @@ final class Microphone {
   private let engine = AVAudioEngine()
   private let log: EventLog
   private let session: AudioSessionModel
-  /// Hands tap buffers to `bufferTask`. Sendable, so the tap captures no `self`.
-  private var bufferContinuation: AsyncStream<AVReadOnlyAudioPCMBuffer>.Continuation?
+  /// Hands tap buffers to `bufferTask`. Sendable, so the tap captures no
+  /// `self`.
+  private var bufferContinuation: AsyncStream<AVReadOnlyAudioPCMBuffer>
+    .Continuation?
   /// Copies each buffer and delivers it on the main actor, in capture order.
   private var bufferTask: Task<Void, Never>?
 
@@ -103,7 +105,8 @@ final class Microphone {
     do {
       // The audio thread yields read-only buffers into a Sendable stream. The
       // main-actor task copies each one and does the level and delivery work.
-      let (stream, continuation) = AsyncStream.makeStream(of: AVReadOnlyAudioPCMBuffer.self)
+      let (stream, continuation) = AsyncStream
+        .makeStream(of: AVReadOnlyAudioPCMBuffer.self)
       bufferContinuation = continuation
       bufferTask = Task { [weak self] in
         for await readOnly in stream {

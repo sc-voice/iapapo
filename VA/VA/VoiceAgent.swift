@@ -18,4 +18,7 @@ let voiceCues = CuePlayer(log: appLog)
 /// The voice agent the user talks to: the app's one `VAAgent`, with the speaker
 /// and the cue player as its actors.
 @MainActor
-let voiceAgent = VAAgent(actors: [voiceSpeaker, voiceCues], settings: appSettings)
+let voiceAgent = VAAgent(
+  actors: [voiceSpeaker, voiceCues],
+  settings: appSettings,
+)

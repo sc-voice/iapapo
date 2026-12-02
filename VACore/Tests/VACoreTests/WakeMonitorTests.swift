@@ -10,7 +10,10 @@ private func monitorScores(chunkSize size: Int) async throws -> [WakeScore] {
   let repo = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent()
     .deletingLastPathComponent().deletingLastPathComponent()
-  let url = repo.appendingPathComponent("media/iapapo/holdout/positive-Ava_premium_hello.m4a")
+  let url = repo
+    .appendingPathComponent(
+      "media/iapapo/holdout/positive-Ava_premium_hello.m4a",
+    )
   let scorer = try WakeScorer.loadBundled()
   let streamer = try WAVStreamer(url: url)
   var monitor = WakeMonitor(scorer: scorer)
@@ -67,7 +70,10 @@ private func latestWindow(atStride i: Int) -> Int {
   let repo = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent()
     .deletingLastPathComponent().deletingLastPathComponent()
-  let url = repo.appendingPathComponent("media/iapapo/holdout/positive-Ava_premium_hello.m4a")
+  let url = repo
+    .appendingPathComponent(
+      "media/iapapo/holdout/positive-Ava_premium_hello.m4a",
+    )
   let scorer = try WakeScorer.loadBundled()
 
   // Reference: the direct chain, fed in chunks of 3 × stride at 48 kHz. One
@@ -107,9 +113,15 @@ private func latestWindow(atStride i: Int) -> Int {
   }
   scores += try await monitor.flush()
 
-  #expect(scores.count == expected.count, "\(scores.count) events, expected \(expected.count)")
+  #expect(
+    scores.count == expected.count,
+    "\(scores.count) events, expected \(expected.count)",
+  )
   for (k, (score, want)) in zip(scores, expected).enumerated() {
-    #expect(abs(score.probability - want.probability) < 1e-6, "event \(k): probability")
+    #expect(
+      abs(score.probability - want.probability) < 1e-6,
+      "event \(k): probability",
+    )
     #expect(score.windowIndex == want.windowIndex, "event \(k): windowIndex")
     let expectedEnd = Double(stride * (k + 1)) / 16000
     #expect(abs(score.endSeconds - expectedEnd) < 1e-9)
@@ -125,7 +137,10 @@ private func latestWindow(atStride i: Int) -> Int {
   let repo = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent()
     .deletingLastPathComponent().deletingLastPathComponent()
-  let url = repo.appendingPathComponent("media/iapapo/holdout/positive-Ava_premium_hello.m4a")
+  let url = repo
+    .appendingPathComponent(
+      "media/iapapo/holdout/positive-Ava_premium_hello.m4a",
+    )
   let scorer = try WakeScorer.loadBundled()
   var monitor = WakeMonitor(scorer: scorer, strideMs: 100)
   var checked = 0
@@ -144,7 +159,8 @@ private func latestWindow(atStride i: Int) -> Int {
   #expect(checked > 0, "checked \(checked) events")
 }
 
-/// One peak on the m4a fixture: the windows scoring above 0.8 form one contiguous run that includes window 3.
+/// One peak on the m4a fixture: the windows scoring above 0.8 form one
+/// contiguous run that includes window 3.
 /// Window scores for 0Q7YdK (4096-sample chunks), for reference:
 ///   -1: 0.0 (pre-window events, x3)
 ///    0: 0.00023   1: 0.000032   2: 0.0081
@@ -156,7 +172,10 @@ private func latestWindow(atStride i: Int) -> Int {
   #expect(!hot.isEmpty, "no window scored above 0.8")
   #expect(hot.contains(3), "run above 0.8 does not include window 3: \(hot)")
   if let first = hot.first, let last = hot.last {
-    #expect(hot == Array(first...last), "windows above 0.8 are not one run: \(hot)")
+    #expect(
+      hot == Array(first ... last),
+      "windows above 0.8 are not one run: \(hot)",
+    )
   }
 }
 
@@ -169,8 +188,9 @@ private func latestWindow(atStride i: Int) -> Int {
   let url = repo.appendingPathComponent("media/iapapo/Ava_premium__.m4a")
   let scorer = try WakeScorer.loadBundled()
   let windowLength48 = scorer.windowLength * 3
-  let strideLength48 = 12_000
-  let target = ((windowLength48 + strideLength48 - 1) / strideLength48) * strideLength48
+  let strideLength48 = 12000
+  let target = ((windowLength48 + strideLength48 - 1) / strideLength48) *
+    strideLength48
   var monitor = WakeMonitor(scorer: scorer)
   var scores: [WakeScore] = []
   var total = 0
@@ -187,7 +207,7 @@ private func latestWindow(atStride i: Int) -> Int {
   }
   while total < target {
     let n = min(4096, target - total)
-    let noise = (0..<n).map { _ in nextNoise() }
+    let noise = (0 ..< n).map { _ in nextNoise() }
     total += n
     scores += try await monitor.process(noise)
   }
@@ -222,7 +242,10 @@ private func latestWindow(atStride i: Int) -> Int {
   let repo = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent()
     .deletingLastPathComponent().deletingLastPathComponent()
-  let url = repo.appendingPathComponent("media/iapapo/holdout/positive-Ava_premium_hello.m4a")
+  let url = repo
+    .appendingPathComponent(
+      "media/iapapo/holdout/positive-Ava_premium_hello.m4a",
+    )
   let scorer = try WakeScorer.loadBundled()
   var monitor = WakeMonitor(scorer: scorer)
   var scores: [WakeScore] = []
@@ -242,7 +265,7 @@ private func latestWindow(atStride i: Int) -> Int {
   }
   print(table)
   let hops = scores.count
-  let allOpen = scores.allSatisfy { $0.gateOpen }
+  let allOpen = scores.allSatisfy(\.gateOpen)
   let anyWake = scores.contains { $0.wakeWord }
   let hop7and8 = hops >= 8 && scores[6].wakeWord && scores[7].wakeWord
   #expect(hops == 10, "hello clip: \(hops) hops, expected 10")

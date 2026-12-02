@@ -24,12 +24,16 @@ public struct WakeScorer {
   /// Samples per 16 kHz window, read from the model's `window_len` metadata.
   public let windowLength: Int
 
-  /// - Parameter model: a loaded `wakenet.mlpackage` with input `logmel`, output
+  /// - Parameter model: a loaded `wakenet.mlpackage` with input `logmel`,
+  /// output
   /// `prob`, and `window_len` in its user metadata.
   /// - Throws: `WakeScorerError.missingWindowLength` if the metadata lacks it.
   public init(model: MLModel) throws {
-    let metadata = model.modelDescription.metadata[.creatorDefinedKey] as? [String: String]
-    guard let value = metadata?["window_len"], let length = Int(value), length > 0 else {
+    let metadata = model.modelDescription
+      .metadata[.creatorDefinedKey] as? [String: String]
+    guard let value = metadata?["window_len"], let length = Int(value),
+          length > 0
+    else {
       throw WakeScorerError.missingWindowLength
     }
     self.model = model

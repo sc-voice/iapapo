@@ -13,7 +13,8 @@ private func randomValues(_ n: Int) -> [UInt64] {
 
 /// Slow reference encoder: repeated division, most significant digit last.
 private func referenceEncode(_ value: UInt64) -> String {
-  let alphabet = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz")
+  let alphabet =
+    Array("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz")
   var out = ""
   var v = value
   for _ in 0 ..< OPB63_64.width {

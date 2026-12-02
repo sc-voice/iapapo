@@ -4,7 +4,8 @@ import VACore
 
 /// Shows one chat turn as three fields: the user's prompt, the agent's summary,
 /// and the agent's reply. Each field toggles on tap between one truncated
-/// line and its full text. The summary field appears only once a summary exists,
+/// line and its full text. The summary field appears only once a summary
+/// exists,
 /// and starts expanded.
 struct ChatTurnView: View {
   let turn: ChatTurn
@@ -18,20 +19,37 @@ struct ChatTurnView: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 8) {
-        ChatFieldView(label: "You", text: turn.userPrompt, expanded: $promptExpanded)
+        ChatFieldView(
+          label: "You",
+          text: turn.userPrompt,
+          expanded: $promptExpanded,
+        )
         if let summary = turn.agentSummary {
-          ChatFieldView(label: "Summary", text: summary, expanded: $summaryExpanded)
+          ChatFieldView(
+            label: "Summary",
+            text: summary,
+            expanded: $summaryExpanded,
+          )
         }
-        ChatFieldView(label: "Agent", text: turn.agentResponse, expanded: $replyExpanded, rich: true)
+        ChatFieldView(
+          label: "Agent",
+          text: turn.agentResponse,
+          expanded: $replyExpanded,
+          rich: true,
+        )
       }
       .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .containerRelativeFrame(.vertical) { height, _ in height * Self.maxHeightFraction }
+    .containerRelativeFrame(.vertical) { height, _ in
+      height * Self.maxHeightFraction
+    }
   }
 }
 
-/// One labeled field that toggles between a single truncated line and full text.
-/// With `rich`, the text is Markdown on the compact line, and expands to Markdown
+/// One labeled field that toggles between a single truncated line and full
+/// text.
+/// With `rich`, the text is Markdown on the compact line, and expands to
+/// Markdown
 /// prose with each `$$…$$` formula rendered by SwiftMath.
 private struct ChatFieldView: View {
   let label: String
@@ -55,14 +73,14 @@ private struct ChatFieldView: View {
   }
 
   @ViewBuilder private var content: some View {
-    if rich && expanded {
+    if rich, expanded {
       VStack(alignment: .leading, spacing: 6) {
         ForEach(Array(replyParts(text).enumerated()), id: \.offset) { _, part in
           switch part {
-          case .prose(let prose):
+          case let .prose(prose):
             Markdown(InlineLatex.convert(prose))
               .markdownTextStyle { FontFamilyVariant(.monospaced) }
-          case .math(let latex):
+          case let .math(latex):
             MathBlockView(latex: latex)
           }
         }
@@ -83,9 +101,14 @@ private struct ChatFieldView: View {
     }
   }
 
-  /// Inline Markdown with line breaks kept. Falls back to plain text if parsing fails.
+  /// Inline Markdown with line breaks kept. Falls back to plain text if parsing
+  /// fails.
   private func markdown(_ source: String) -> AttributedString {
-    let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-    return (try? AttributedString(markdown: source, options: options)) ?? AttributedString(source)
+    let options = AttributedString
+      .MarkdownParsingOptions(
+        interpretedSyntax: .inlineOnlyPreservingWhitespace,
+      )
+    return (try? AttributedString(markdown: source, options: options)) ??
+      AttributedString(source)
   }
 }

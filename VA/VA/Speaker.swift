@@ -15,18 +15,20 @@ final class Speaker {
   private let settings: any AppSettings
   /// Fallback voice when Settings has none: the Siri en-US female voice, or the
   /// highest-quality installed en-US voice as `scv-app` picks by quality.
-  private static let defaultVoice: AVSpeechSynthesisVoice? = AVSpeechSynthesisVoice(
-    identifier: "com.apple.ttsbundle.siri_female_en-US_compact",
-  )
+  private static let defaultVoice: AVSpeechSynthesisVoice? =
+    AVSpeechSynthesisVoice(
+      identifier: "com.apple.ttsbundle.siri_female_en-US_compact",
+    )
     ?? AVSpeechSynthesisVoice.speechVoices()
     .filter { $0.language == "en-US" }
     .max { $0.quality.rawValue < $1.quality.rawValue }
     ?? AVSpeechSynthesisVoice(language: "en-US")
 
-  /// The voice `say` uses, read from the settings on each call so changes apply at once.
+  /// The voice `say` uses, read from the settings on each call so changes apply
+  /// at once.
   var voice: AVSpeechSynthesisVoice? {
     if let id = settings.voiceIdentifier,
-      let saved = AVSpeechSynthesisVoice(identifier: id)
+       let saved = AVSpeechSynthesisVoice(identifier: id)
     {
       return saved
     }
@@ -54,6 +56,7 @@ final class Speaker {
     voice.name.localizedCaseInsensitiveContains("siri")
       || voice.identifier.localizedCaseInsensitiveContains("siri")
   }
+
   /// Speaks `text` now, interrupting any speech already playing.
   /// - Parameters:
   ///   - text: the words to speak.
@@ -67,16 +70,25 @@ final class Speaker {
   }
 }
 
-/// Calls the pending `onFinish` once, when the synthesizer finishes or cancels an utterance.
-private final class SpeechFinishDelegate: NSObject, AVSpeechSynthesizerDelegate {
+/// Calls the pending `onFinish` once, when the synthesizer finishes or cancels
+/// an utterance.
+private final class SpeechFinishDelegate: NSObject,
+  AVSpeechSynthesizerDelegate
+{
   /// The callback for the utterance in progress, cleared after it runs.
   var onFinish: (() -> Void)?
 
-  func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+  func speechSynthesizer(
+    _: AVSpeechSynthesizer,
+    didFinish _: AVSpeechUtterance,
+  ) {
     finish()
   }
 
-  func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+  func speechSynthesizer(
+    _: AVSpeechSynthesizer,
+    didCancel _: AVSpeechUtterance,
+  ) {
     finish()
   }
 

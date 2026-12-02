@@ -11,19 +11,19 @@ import Testing
 private let fixtureMillis: UInt64 = 1_794_182_400_000
 
 private func fixtureZuid() -> ZUID {
-  ZUID.create(millis: fixtureMillis, sequence: 7, signature: 0xDEADBEEF)
+  ZUID.create(millis: fixtureMillis, sequence: 7, signature: 0xDEAD_BEEF)
 }
 
 /// Writes a fixture Markdown doc and returns its path.
 private func writeFixture(
   frontMatter: String? = nil,
-  body: String = "# Fixture Title\n\nFixture body.\n"
+  body: String = "# Fixture Title\n\nFixture body.\n",
 ) throws -> String {
   let directory = FileManager.default.temporaryDirectory
     .appendingPathComponent("markdown-ingester-tests-\(UUID().uuidString)")
   try FileManager.default.createDirectory(
     at: directory,
-    withIntermediateDirectories: true
+    withIntermediateDirectories: true,
   )
   let path = directory.appendingPathComponent("fixture.md").path
   let fences = frontMatter ?? "---\n"
@@ -35,7 +35,7 @@ private func writeFixture(
   try (fences + "\n\n" + body).write(
     toFile: path,
     atomically: true,
-    encoding: .utf8
+    encoding: .utf8,
   )
   return path
 }
@@ -93,7 +93,7 @@ private func removeFixture(_ path: String) {
 @Test func throwsOnMissingFrontMatter() throws {
   let path = try writeFixture(
     frontMatter: "# Not front matter\n",
-    body: "body\n"
+    body: "body\n",
   )
   defer { removeFixture(path) }
 
@@ -107,7 +107,7 @@ private func removeFixture(_ path: String) {
   defer { removeFixture(path) }
 
   #expect(
-    throws: MarkdownIngesterError.malformedFrontMatter("slug not a pair")
+    throws: MarkdownIngesterError.malformedFrontMatter("slug not a pair"),
   ) {
     try MarkdownIngester().ingest(path)
   }
@@ -115,7 +115,7 @@ private func removeFixture(_ path: String) {
 
 @Test func throwsOnMissingZUID() throws {
   let path = try writeFixture(
-    frontMatter: "---\nslug: \"07XN1j-Fixture-Doc\"\n---"
+    frontMatter: "---\nslug: \"07XN1j-Fixture-Doc\"\n---",
   )
   defer { removeFixture(path) }
 
@@ -126,7 +126,7 @@ private func removeFixture(_ path: String) {
 
 @Test func throwsOnMissingSlug() throws {
   let path = try writeFixture(
-    frontMatter: "---\nzuid: \(fixtureZuid().description)\n---"
+    frontMatter: "---\nzuid: \(fixtureZuid().description)\n---",
   )
   defer { removeFixture(path) }
 
@@ -137,7 +137,7 @@ private func removeFixture(_ path: String) {
 
 @Test func throwsOnInvalidZUID() throws {
   let path = try writeFixture(
-    frontMatter: "---\nzuid: not-a-zuid\nslug: \"07XN1j-Fixture-Doc\"\n---"
+    frontMatter: "---\nzuid: not-a-zuid\nslug: \"07XN1j-Fixture-Doc\"\n---",
   )
   defer { removeFixture(path) }
 

@@ -64,7 +64,7 @@ public struct ZUID: Hashable, Comparable, Sendable, CustomStringConvertible {
   public static func create(
     millis: UInt64 = nowMillis(),
     sequence: UInt16? = nil,
-    signature: UInt64? = nil
+    signature: UInt64? = nil,
   ) -> ZUID {
     precondition(millis <= maxMillis, "ZUID time exceeds 48 bits: \(millis)")
     var buf = (0 ..< 16).map { _ in UInt8.random(in: .min ... .max) }
@@ -100,13 +100,16 @@ public struct ZUID: Hashable, Comparable, Sendable, CustomStringConvertible {
     return try ZUID(bytes: buf)
   }
 
-  /// Text form: 22 characters, with the version nibble set to 15. Parse it with `fromString(_:)`.
+  /// Text form: 22 characters, with the version nibble set to 15. Parse it with
+  /// `fromString(_:)`.
   public var text: String {
-    let textHi = (hi & ~Self.versionMask) | (Self.versionText << Self.versionShift)
+    let textHi = (hi & ~Self.versionMask) |
+      (Self.versionText << Self.versionShift)
     return OPB63_64.encode(textHi) + OPB63_64.encode(lo)
   }
 
-  /// Same as `text`. Required by `CustomStringConvertible`, so `print` and interpolation show the text form.
+  /// Same as `text`. Required by `CustomStringConvertible`, so `print` and
+  /// interpolation show the text form.
   public var description: String { text }
 
   /// First 11 characters of the text form: the time block.
@@ -150,7 +153,7 @@ public struct ZUID: Hashable, Comparable, Sendable, CustomStringConvertible {
   /// - Throws: `ZUIDError` if the prefix length is wrong, a character is
   ///   outside the alphabet, or the prefix cannot name any 64-bit value.
   public static func timeRangeOf(
-    _ prefix: String
+    _ prefix: String,
   ) throws -> (start: UInt64, end: UInt64) {
     let n = prefix.count
     guard (1 ... blockWidth).contains(n) else {
@@ -172,7 +175,7 @@ public struct ZUID: Hashable, Comparable, Sendable, CustomStringConvertible {
       scale *= 63
     }
     let (lo, loOverflow) = p.multipliedReportingOverflow(by: scale)
-    guard !overflow && !loOverflow else {
+    guard !overflow, !loOverflow else {
       throw ZUIDError.prefixExceeds64Bits(prefix)
     }
     let (top, topOverflow) = lo.addingReportingOverflow(scale - 1)
@@ -193,7 +196,11 @@ public struct ZUID: Hashable, Comparable, Sendable, CustomStringConvertible {
       return ZUID.create(millis: msSys, sequence: 0, signature: signature)
     }
     if sequence < Self.maxSequence {
-      return ZUID.create(millis: ts, sequence: sequence + 1, signature: signature)
+      return ZUID.create(
+        millis: ts,
+        sequence: sequence + 1,
+        signature: signature,
+      )
     }
     return ZUID.create(millis: ts + 1, sequence: 0, signature: signature)
   }
@@ -219,21 +226,27 @@ public struct ZUID: Hashable, Comparable, Sendable, CustomStringConvertible {
     buf[offset ..< offset + 8].reduce(0) { ($0 << 8) | UInt64($1) }
   }
 
-  private static func writeUInt64(_ buf: inout [UInt8], _ offset: Int, _ value: UInt64) {
+  private static func writeUInt64(
+    _ buf: inout [UInt8],
+    _ offset: Int,
+    _ value: UInt64,
+  ) {
     for i in 0 ..< 8 {
       buf[offset + i] = UInt8(truncatingIfNeeded: value >> UInt64(56 - 8 * i))
     }
   }
 }
 
-/// Encodes as the 22-character `text` form, so the JSON shape matches a plain string.
+/// Encodes as the 22-character `text` form, so the JSON shape matches a plain
+/// string.
 extension ZUID: Codable {
   /// Decodes a text form with `fromString(_:)`.
   ///
-  /// - Throws: `ZUIDError` or `OPB63_64Error` if the string is not a valid ZUID.
+  /// - Throws: `ZUIDError` or `OPB63_64Error` if the string is not a valid
+  /// ZUID.
   public init(from decoder: Decoder) throws {
     let container = try decoder.singleValueContainer()
-    self = try ZUID.fromString(try container.decode(String.self))
+    self = try ZUID.fromString(container.decode(String.self))
   }
 
   /// Encodes as `text`.

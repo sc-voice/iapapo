@@ -47,7 +47,10 @@ private let allAvailable = Availability(microphone: true, speech: .installed)
                             microphone: true,
                             speech: .unavailable,
                           ))
-  #expect(result.step == Step(state: .inactive, notifications: [.requestFailed]))
+  #expect(result.step == Step(
+    state: .inactive,
+    notifications: [.requestFailed],
+  ))
   #expect(result.block == .speechUnavailable)
 }
 
@@ -57,7 +60,10 @@ private let allAvailable = Availability(microphone: true, speech: .installed)
                             microphone: true,
                             speech: .notInstalled,
                           ))
-  #expect(result.step == Step(state: .inactive, notifications: [.attentionNeeded]))
+  #expect(result.step == Step(
+    state: .inactive,
+    notifications: [.attentionNeeded],
+  ))
   #expect(result.block == .speechModelNotInstalled)
 }
 

@@ -29,11 +29,13 @@ private struct MicMonitorView: View {
   let level: Float
   /// Smoothed wake-word score, from 0 to 1, drawn as the score ring.
   let wakeScore: Float
-  /// Whether the latest event was a wake word; the score ring is green when true.
+  /// Whether the latest event was a wake word; the score ring is green when
+  /// true.
   let wakeWord: Bool
   /// Ambient floor in dBFS, or nil before the first hop.
   let ambientDb: Float?
-  /// Smoothed window level in dBFS, shown beside the ambient floor, or nil before the first hop.
+  /// Smoothed window level in dBFS, shown beside the ambient floor, or nil
+  /// before the first hop.
   let windowDb: Float?
   /// Whether the window level is clearly above the ambient floor. The mic ring
   /// is green when true and gray when false.
@@ -52,37 +54,44 @@ private struct MicMonitorView: View {
   /// bar chart.
   private var wakeRing: some View {
     VStack(spacing: 4) {
-      LevelRing(value: microphoneOn ? Double(wakeScore) : 0, fill: wakeWord ? .green : .gray)
-        .background {
-          // The gradient turns through 360 degrees every 4 seconds.
-          TimelineView(.animation) { context in
-            let seconds = context.date.timeIntervalSinceReferenceDate
-            let radians = seconds.truncatingRemainder(dividingBy: 4) / 4
-              * 2 * Double.pi
-            let dx = 0.5 * cos(radians)
-            let dy = 0.5 * sin(radians)
-            Circle()
-              .fill(
-                LinearGradient(
-                  colors: microphoneOn
-                    ? [Color(red: 0, green: 0.39, blue: 0), Color(red: 0.584, green: 0.271, blue: 0.208)]
-                    : [.gray, .gray],
-                  startPoint: UnitPoint(x: 0.5 - dx, y: 0.5 - dy),
-                  endPoint: UnitPoint(x: 0.5 + dx, y: 0.5 + dy)
-                )
-              )
-          }
-        }
-        .overlay {
-          Image(systemName: "ear")
-            .resizable()
-            .scaledToFit()
-            .foregroundStyle(
-              microphoneOn ? Color(red: 0.5, green: 0.5, blue: 0.74) : Color(white: 0.25)
+      LevelRing(
+        value: microphoneOn ? Double(wakeScore) : 0,
+        fill: wakeWord ? .green : .gray,
+      )
+      .background {
+        // The gradient turns through 360 degrees every 4 seconds.
+        TimelineView(.animation) { context in
+          let seconds = context.date.timeIntervalSinceReferenceDate
+          let radians = seconds.truncatingRemainder(dividingBy: 4) / 4
+            * 2 * Double.pi
+          let dx = 0.5 * cos(radians)
+          let dy = 0.5 * sin(radians)
+          Circle()
+            .fill(
+              LinearGradient(
+                colors: microphoneOn
+                  ? [
+                    Color(red: 0, green: 0.39, blue: 0),
+                    Color(red: 0.584, green: 0.271, blue: 0.208),
+                  ]
+                  : [.gray, .gray],
+                startPoint: UnitPoint(x: 0.5 - dx, y: 0.5 - dy),
+                endPoint: UnitPoint(x: 0.5 + dx, y: 0.5 + dy),
+              ),
             )
-            .frame(width: 36, height: 36)
         }
-        .accessibilityLabel("Wake word score")
+      }
+      .overlay {
+        Image(systemName: "ear")
+          .resizable()
+          .scaledToFit()
+          .foregroundStyle(
+            microphoneOn ? Color(red: 0.5, green: 0.5, blue: 0.74) :
+              Color(white: 0.25),
+          )
+          .frame(width: 36, height: 36)
+      }
+      .accessibilityLabel("Wake word score")
     }
   }
 
@@ -92,12 +101,14 @@ private struct MicMonitorView: View {
     VStack(spacing: 4) {
       LevelRing(
         value: microphoneOn
-          ? Double((level - WakeMonitor.ambientSilenceDb) / -WakeMonitor.ambientSilenceDb)
+          ?
+          Double((level - WakeMonitor.ambientSilenceDb) / -WakeMonitor
+            .ambientSilenceDb)
           : 0,
         track: microphoneOn
           ? Color(.quaternarySystemFill)
           : Color(red: 0.5, green: 0.5, blue: 0.5),
-        fill: gateOpen ? .green : .gray
+        fill: gateOpen ? .green : .gray,
       )
       .overlay {
         Button(action: onMicTap) {
@@ -105,7 +116,7 @@ private struct MicMonitorView: View {
             .font(.title)
         }
         .accessibilityLabel(
-          microphoneOn ? "Microphone is on" : "Turn on microphone"
+          microphoneOn ? "Microphone is on" : "Turn on microphone",
         )
       }
     }
@@ -132,7 +143,7 @@ private struct MicMonitorView: View {
         isOn: microphoneOn,
         ambientDb: ambientDb,
         windowDb: windowDb,
-        gateOpen: gateOpen
+        gateOpen: gateOpen,
       )
       Button("Next", action: onNext)
         .buttonStyle(.borderedProminent)
@@ -153,13 +164,17 @@ struct TrainingWizard: View {
   let wakeScore: Float
   /// Whether the latest event was a wake word, for the score ring's color.
   let wakeWord: Bool
-  /// Ambient floor in dBFS, shown under the wake score ring, or nil before the first hop.
+  /// Ambient floor in dBFS, shown under the wake score ring, or nil before the
+  /// first hop.
   let ambientDb: Float?
-  /// Smoothed window level in dBFS, shown beside the ambient floor, or nil before the first hop.
+  /// Smoothed window level in dBFS, shown beside the ambient floor, or nil
+  /// before the first hop.
   let windowDb: Float?
-  /// Whether the window level is clearly above the ambient floor, for the mic ring's color.
+  /// Whether the window level is clearly above the ambient floor, for the mic
+  /// ring's color.
   let gateOpen: Bool
-  /// Microphone level in dBFS per event, newest first, for the mic check charts.
+  /// Microphone level in dBFS per event, newest first, for the mic check
+  /// charts.
   let micHistory: [Float]
   /// Raw wake score per event, newest first, for the mic check charts.
   let scoreHistory: [Float]
@@ -281,7 +296,8 @@ struct TrainingWizard: View {
     .frame(minWidth: 350)
     .clipShape(RoundedRectangle(cornerRadius: 16))
     .onAppear {
-      // The wizard opens INACTIVE. The mic panel's button enters IDLE to start the mic.
+      // The wizard opens INACTIVE. The mic panel's button enters IDLE to start
+      // the mic.
       onEnter(.inactive)
     }
     .onDisappear {
@@ -337,10 +353,10 @@ struct TrainingWizard: View {
       }
       Rectangle()
         .fill(.gray)
-        .frame(height: 1);
+        .frame(height: 1)
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 12)
-    //.background(Color(.secondarySystemBackground))
+    // .background(Color(.secondarySystemBackground))
   }
 }

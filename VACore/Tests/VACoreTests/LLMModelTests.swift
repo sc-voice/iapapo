@@ -3,13 +3,24 @@ import Testing
 @testable import VACore
 
 /// Fixed ZUIDs, so tests control identity and ordering.
-private let modelZUID = ZUID.create(millis: 1_000, sequence: 1, signature: 1)
-private let providerID = ZUID.create(millis: 2_000, sequence: 2, signature: 2).text
-private let otherProviderID = ZUID.create(millis: 3_000, sequence: 3, signature: 3).text
+private let modelZUID = ZUID.create(millis: 1000, sequence: 1, signature: 1)
+private let providerID = ZUID.create(millis: 2000, sequence: 2, signature: 2)
+  .text
+private let otherProviderID = ZUID.create(
+  millis: 3000,
+  sequence: 3,
+  signature: 3,
+).text
 
-private let sampleCost = ModelCost(input: 0.5, output: 1.5, cacheRead: 0.05, cacheWrite: 0.6)
+private let sampleCost = ModelCost(
+  input: 0.5,
+  output: 1.5,
+  cacheRead: 0.05,
+  cacheWrite: 0.6,
+)
 
-/// Builds a model with fixed identity and pi's required fields, so tests are deterministic.
+/// Builds a model with fixed identity and pi's required fields, so tests are
+/// deterministic.
 private func makeModel(
   id: String = "gemma-test",
   name: String = "",
@@ -19,7 +30,7 @@ private func makeModel(
   contextWindow: Int = 262_144,
   maxTokens: Int = 20000,
   zuid: ZUID = modelZUID,
-  provider: String = providerID
+  provider: String = providerID,
 ) -> LLMModel {
   LLMModel(
     id: id,
@@ -32,7 +43,7 @@ private func makeModel(
     contextWindow: contextWindow,
     maxTokens: maxTokens,
     provider: provider,
-    zuid: zuid
+    zuid: zuid,
   )
 }
 
@@ -49,7 +60,8 @@ private func makeModel(
 }
 
 @Test func llmModelDisplayNameUsesNameWhenSet() {
-  #expect(makeModel(id: "gemma-test", name: "Gemma 4 (home)").displayName == "Gemma 4 (home)")
+  #expect(makeModel(id: "gemma-test", name: "Gemma 4 (home)")
+    .displayName == "Gemma 4 (home)")
 }
 
 @Test func llmModelLabelIsZUIDPrefixThenDisplayName() {
@@ -75,7 +87,7 @@ private func makeModel(
     input: [.text],
     contextWindow: 131_072,
     maxTokens: 512,
-    provider: otherProviderID
+    provider: otherProviderID,
   )
   let data = try JSONEncoder().encode(original)
   let decoded = try JSONDecoder().decode(LLMModel.self, from: data)
@@ -85,8 +97,14 @@ private func makeModel(
 }
 
 @Test func llmModelUsesPiFieldNames() throws {
-  let data = try JSONEncoder().encode(makeModel(id: "gemma-test", name: "Gemma", contextWindow: 8192, maxTokens: 256))
-  let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+  let data = try JSONEncoder().encode(makeModel(
+    id: "gemma-test",
+    name: "Gemma",
+    contextWindow: 8192,
+    maxTokens: 256,
+  ))
+  let object = try #require(try JSONSerialization
+    .jsonObject(with: data) as? [String: Any])
   #expect(object["id"] as? String == "gemma-test")
   #expect(object["name"] as? String == "Gemma")
   #expect(object["reasoning"] as? Bool == true)
@@ -100,7 +118,8 @@ private func makeModel(
 
 @Test func modelCostUsesPiRateNames() throws {
   let data = try JSONEncoder().encode(sampleCost)
-  let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Double])
+  let object = try #require(try JSONSerialization
+    .jsonObject(with: data) as? [String: Double])
   #expect(Set(object.keys) == ["input", "output", "cacheRead", "cacheWrite"])
   #expect(object["cacheWrite"] == 0.6)
 }
@@ -139,7 +158,8 @@ private func makeModel(
 
 // MARK: - Optional pi fields
 
-/// A model with every optional pi field set, so round trips exercise all of them.
+/// A model with every optional pi field set, so round trips exercise all of
+/// them.
 private func fullModel() -> LLMModel {
   LLMModel(
     id: "full",
@@ -152,44 +172,64 @@ private func fullModel() -> LLMModel {
     inputLimits: ModelInputLimits(
       maxRequestBytes: 1_000_000,
       images: ModelImageInputLimits(
-        resize: ModelImageResizeOptions(maxWidth: 1024, maxHeight: 1024, maxBytes: 500_000, jpegQuality: 85),
+        resize: ModelImageResizeOptions(
+          maxWidth: 1024,
+          maxHeight: 1024,
+          maxBytes: 500_000,
+          jpegQuality: 85,
+        ),
         maxPerMessage: 4,
-        maxPerRequest: 8
-      )
+        maxPerRequest: 8,
+      ),
     ),
     cost: ModelCost(
       input: 1, output: 2, cacheRead: 0.1, cacheWrite: 1.25,
-      tiers: [ModelCostTier(inputTokensAbove: 200_000, input: 2, output: 4, cacheRead: 0.2, cacheWrite: 2.5)]
+      tiers: [ModelCostTier(
+        inputTokensAbove: 200_000,
+        input: 2,
+        output: 4,
+        cacheRead: 0.2,
+        cacheWrite: 2.5,
+      )],
     ),
     promptCache: ModelPromptCache(short: 300, long: 3600),
     contextWindow: 262_144,
     maxTokens: 4096,
-    samplingParams: ["temperature": .number(0.7), "stop": .array([.string("END")])],
+    samplingParams: [
+      "temperature": .number(0.7),
+      "stop": .array([.string("END")]),
+    ],
     samplingParamsByThinkingLevel: ["high": ["temperature": .number(1.0)]],
     headers: ["X-Test": "1"],
     compat: ["supportsStore": .bool(false)],
-    provider: providerID
+    provider: providerID,
   )
 }
 
 @Test func llmModelRoundTripKeepsOptionalPiFields() throws {
   let original = fullModel()
-  let decoded = try JSONDecoder().decode(LLMModel.self, from: JSONEncoder().encode(original))
+  let decoded = try JSONDecoder().decode(
+    LLMModel.self,
+    from: JSONEncoder().encode(original),
+  )
   #expect(decoded == original)
   #expect(decoded.cost.tiers?.first?.inputTokensAbove == 200_000)
   #expect(decoded.inputLimits?.images?.resize?.jpegQuality == 85)
-  #expect(decoded.samplingParamsByThinkingLevel?["high"]?["temperature"] == .number(1.0))
+  #expect(decoded
+    .samplingParamsByThinkingLevel?["high"]?["temperature"] == .number(1.0))
 }
 
 @Test func llmModelDecodesNullThinkingLevelAsHidden() throws {
-  let json = Data(#"{"id":"m","name":"m","api":"openai-completions","baseUrl":"http://x","reasoning":true,"thinkingLevelMap":{"xhigh":null,"high":"high"},"input":["text"],"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0},"contextWindow":8192,"maxTokens":256,"provider":"p","zuid":\#(json(modelZUID))}"#.utf8)
+  let json = Data(#"{"id":"m","name":"m","api":"openai-completions","baseUrl":"http://x","reasoning":true,"thinkingLevelMap":{"xhigh":null,"high":"high"},"input":["text"],"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0},"contextWindow":8192,"maxTokens":256,"provider":"p","zuid":\#(json(modelZUID))}"#
+    .utf8)
   let model = try JSONDecoder().decode(LLMModel.self, from: json)
   #expect(model.thinkingLevelMap?["xhigh"] == .some(nil))
   #expect(model.thinkingLevelMap?["high"] == "high")
 }
 
 @Test func llmModelOmittedOptionalFieldsDecodeAsNil() throws {
-  let json = Data(#"{"id":"m","name":"m","api":"openai-completions","baseUrl":"http://x","reasoning":false,"input":["text"],"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0},"contextWindow":8192,"maxTokens":256,"provider":"p","zuid":\#(json(modelZUID))}"#.utf8)
+  let json = Data(#"{"id":"m","name":"m","api":"openai-completions","baseUrl":"http://x","reasoning":false,"input":["text"],"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0},"contextWindow":8192,"maxTokens":256,"provider":"p","zuid":\#(json(modelZUID))}"#
+    .utf8)
   let model = try JSONDecoder().decode(LLMModel.self, from: json)
   #expect(model.type == nil)
   #expect(model.inputLimits == nil)

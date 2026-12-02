@@ -19,9 +19,11 @@ public final class ChatTurn {
   public let id: ZUID
   /// What the user said or typed.
   public let userPrompt: String
-  /// The reply so far. Grows with `appendReply`, or is replaced by `updateReply`.
+  /// The reply so far. Grows with `appendReply`, or is replaced by
+  /// `updateReply`.
   public private(set) var agentResponse = ""
-  /// The latest summary from a summarizing agent. Nil until `updateSummary` runs.
+  /// The latest summary from a summarizing agent. Nil until `updateSummary`
+  /// runs.
   public private(set) var agentSummary: String?
   /// Time from creation to `finish`. Nil until the turn finishes.
   public private(set) var agentLatency: Duration?

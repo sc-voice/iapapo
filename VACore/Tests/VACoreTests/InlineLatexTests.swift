@@ -27,7 +27,8 @@ import Testing
 }
 
 @Test func proseOutsideSpansIsUnchanged() {
-  #expect(InlineLatex.convert("Speed is $O(n^2)$ worst case.") == "Speed is O(n²) worst case.")
+  #expect(InlineLatex
+    .convert("Speed is $O(n^2)$ worst case.") == "Speed is O(n²) worst case.")
 }
 
 @Test func displayBlockPassesThroughVerbatim() {

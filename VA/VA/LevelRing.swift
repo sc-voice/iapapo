@@ -5,12 +5,14 @@
 
 import SwiftUI
 
-/// Circular meter for a value from 0 to 1. The ring fills clockwise from the top as the value rises.
+/// Circular meter for a value from 0 to 1. The ring fills clockwise from the
+/// top as the value rises.
 struct LevelRing: View {
-  /// Fraction to show, from 0 (empty) to 1 (full). Values outside the range are clamped.
+  /// Fraction to show, from 0 (empty) to 1 (full). Values outside the range are
+  /// clamped.
   let value: Double
   /// Color of the empty part of the ring behind the fill.
-  var track: Color = Color(.quaternarySystemFill)
+  var track: Color = .init(.quaternarySystemFill)
   /// Color of the filled part of the ring.
   var fill: Color = .accentColor
   /// Width and height of the ring in points.

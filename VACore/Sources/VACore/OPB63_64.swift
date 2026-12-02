@@ -10,7 +10,7 @@ public enum OPB63_64 {
 
   /// Digit alphabet: the value of each character is its index here.
   static let alphabet: [UInt8] = Array(
-    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz".utf8
+    "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz".utf8,
   )
 
   /// ASCII code -> digit value, or -1 when the code is not in the alphabet.
@@ -52,7 +52,7 @@ public enum OPB63_64 {
       }
       let (scaled, scaleOverflow) = value.multipliedReportingOverflow(by: 63)
       let (sum, sumOverflow) = scaled.addingReportingOverflow(UInt64(digit))
-      guard !scaleOverflow && !sumOverflow else {
+      guard !scaleOverflow, !sumOverflow else {
         throw OPB63_64Error.exceeds64Bits(encoded)
       }
       value = sum

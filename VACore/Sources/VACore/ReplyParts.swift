@@ -1,4 +1,5 @@
-/// One piece of an agent reply: prose, or a display formula written between `$$` delimiters.
+/// One piece of an agent reply: prose, or a display formula written between
+/// `$$` delimiters.
 public enum ReplyPart: Equatable, Sendable {
   /// Text outside display formulas. Keeps its Markdown.
   case prose(String)
@@ -18,7 +19,8 @@ public func replyParts(_ text: String) -> [ReplyPart] {
     guard let close = afterOpen.range(of: "$$") else { break }
     let prose = rest[..<open.lowerBound]
     if !prose.isEmpty { parts.append(.prose(String(prose))) }
-    let latex = afterOpen[..<close.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
+    let latex = afterOpen[..<close.lowerBound]
+      .trimmingCharacters(in: .whitespacesAndNewlines)
     if !latex.isEmpty { parts.append(.math(latex)) }
     rest = afterOpen[close.upperBound...]
   }

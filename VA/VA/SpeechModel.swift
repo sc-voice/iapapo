@@ -181,8 +181,10 @@ final class SpeechModel {
     resultsTask = nil
   }
 
-  /// Copies channel 0 of a float buffer into a new mono float buffer at the same
-  /// sample rate. Avoids the converter's stereo downmix, which produced silence.
+  /// Copies channel 0 of a float buffer into a new mono float buffer at the
+  /// same
+  /// sample rate. Avoids the converter's stereo downmix, which produced
+  /// silence.
   static func channelZero(_ source: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
     guard let input = source.floatChannelData?[0],
           let monoFormat = AVAudioFormat(
@@ -191,7 +193,10 @@ final class SpeechModel {
             channels: 1,
             interleaved: false,
           ),
-          let mono = AVAudioPCMBuffer(pcmFormat: monoFormat, frameCapacity: source.frameLength),
+          let mono = AVAudioPCMBuffer(
+            pcmFormat: monoFormat,
+            frameCapacity: source.frameLength,
+          ),
           let output = mono.floatChannelData?[0] else { return nil }
     output.update(from: input, count: Int(source.frameLength))
     mono.frameLength = source.frameLength
@@ -200,9 +205,14 @@ final class SpeechModel {
 
   /// Copies mono float samples into a 16-bit buffer of `format`, or nil when
   /// `format` has no 16-bit channel data.
-  static func quantize(_ source: AVAudioPCMBuffer, to format: AVAudioFormat) -> AVAudioPCMBuffer? {
+  static func quantize(_ source: AVAudioPCMBuffer,
+                       to format: AVAudioFormat) -> AVAudioPCMBuffer?
+  {
     guard let input = source.floatChannelData?[0],
-          let output = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: source.frameLength),
+          let output = AVAudioPCMBuffer(
+            pcmFormat: format,
+            frameCapacity: source.frameLength,
+          ),
           let samples = output.int16ChannelData?[0] else { return nil }
     for index in 0 ..< Int(source.frameLength) {
       let scaled = (Double(input[index]) * 32767).rounded()

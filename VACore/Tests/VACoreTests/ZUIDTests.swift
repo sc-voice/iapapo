@@ -22,7 +22,11 @@ private func withVersionNibble(_ hi: UInt64, _ nibble: UInt64) -> UInt64 {
 // MARK: - Binary form is a UUIDv7
 
 @Test func zuidCreateSetsVersion7AndVariant10() {
-  let bytes = ZUID.create(millis: testMillis, sequence: 5, signature: denseSignature).bytes
+  let bytes = ZUID.create(
+    millis: testMillis,
+    sequence: 5,
+    signature: denseSignature,
+  ).bytes
   #expect(bytes.count == 16)
   #expect(bytes[6] >> 4 == 7)
   #expect(bytes[8] >> 6 == 0b10)
@@ -54,7 +58,11 @@ private func withVersionNibble(_ hi: UInt64, _ nibble: UInt64) -> UInt64 {
 }
 
 @Test func zuidSignatureIsThe62BitsAfterTheVariant() {
-  let z = ZUID.create(millis: testMillis, sequence: 0, signature: denseSignature)
+  let z = ZUID.create(
+    millis: testMillis,
+    sequence: 0,
+    signature: denseSignature,
+  )
   #expect(z.signature == denseSignature)
 }
 
@@ -70,7 +78,8 @@ private func withVersionNibble(_ hi: UInt64, _ nibble: UInt64) -> UInt64 {
   for _ in 0 ..< 1000 {
     let s = ZUID.create().description
     #expect(s.count == textLength)
-    #expect(s.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") })
+    #expect(s
+      .allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") })
   }
 }
 
@@ -96,11 +105,17 @@ private func withVersionNibble(_ hi: UInt64, _ nibble: UInt64) -> UInt64 {
 }
 
 @Test func zuidGoldenTextMatchesTypeScript() {
-  #expect(ZUID.create(millis: testMillis, sequence: 5, signature: denseSignature).description
+  #expect(ZUID
+    .create(millis: testMillis, sequence: 5, signature: denseSignature)
+    .description
     == "07WpGQXTo5tAvIHhpOsgUU")
   #expect(ZUID.create(millis: testMillis, sequence: 1, signature: 1).description
     == "07WpGQXTo5p9MxfBQuKjH9")
-  #expect(ZUID.create(millis: testMillis, sequence: 4095, signature: signatureLimit - 1).description
+  #expect(ZUID.create(
+    millis: testMillis,
+    sequence: 4095,
+    signature: signatureLimit - 1,
+  ).description
     == "07WpGQXTp7oE2wVldMzauB")
   #expect(ZUID.create(millis: 0, sequence: 0, signature: 0).description
     == "00000000FUF9MxfBQuKjH8")
@@ -176,7 +191,11 @@ private func withVersionNibble(_ hi: UInt64, _ nibble: UInt64) -> UInt64 {
 // MARK: - after()
 
 @Test func zuidAfterLaterTimeGivesNewTimeSequence0() {
-  let z = ZUID.create(millis: testMillis, sequence: 7, signature: denseSignature)
+  let z = ZUID.create(
+    millis: testMillis,
+    sequence: 7,
+    signature: denseSignature,
+  )
   let next = z.after(msSys: testMillis + 1000)
   #expect(next.timestamp == testMillis + 1000)
   #expect(next.sequence == 0)
@@ -186,7 +205,11 @@ private func withVersionNibble(_ hi: UInt64, _ nibble: UInt64) -> UInt64 {
 }
 
 @Test func zuidAfterSameMillisecondGivesSequencePlusOne() {
-  let z = ZUID.create(millis: testMillis, sequence: 7, signature: denseSignature)
+  let z = ZUID.create(
+    millis: testMillis,
+    sequence: 7,
+    signature: denseSignature,
+  )
   let next = z.after(msSys: testMillis)
   #expect(next.timestamp == testMillis)
   #expect(next.sequence == 8)
@@ -194,7 +217,11 @@ private func withVersionNibble(_ hi: UInt64, _ nibble: UInt64) -> UInt64 {
 }
 
 @Test func zuidAfterEarlierSystemTimeIsStillLaterThanThisID() {
-  let z = ZUID.create(millis: testMillis, sequence: 7, signature: denseSignature)
+  let z = ZUID.create(
+    millis: testMillis,
+    sequence: 7,
+    signature: denseSignature,
+  )
   let next = z.after(msSys: testMillis - 5000)
   #expect(next.timestamp == testMillis)
   #expect(next.sequence == 8)
@@ -202,7 +229,11 @@ private func withVersionNibble(_ hi: UInt64, _ nibble: UInt64) -> UInt64 {
 }
 
 @Test func zuidAfterFullSequenceRollsOverToNextMillisecond() {
-  let z = ZUID.create(millis: testMillis, sequence: 4095, signature: denseSignature)
+  let z = ZUID.create(
+    millis: testMillis,
+    sequence: 4095,
+    signature: denseSignature,
+  )
   let next = z.after(msSys: testMillis)
   #expect(next.timestamp == testMillis + 1)
   #expect(next.sequence == 0)
@@ -211,7 +242,11 @@ private func withVersionNibble(_ hi: UInt64, _ nibble: UInt64) -> UInt64 {
 }
 
 @Test func zuidAfterChainIsStrictlyIncreasing() {
-  var z = ZUID.create(millis: testMillis, sequence: 0, signature: denseSignature)
+  var z = ZUID.create(
+    millis: testMillis,
+    sequence: 0,
+    signature: denseSignature,
+  )
   var chain = [z]
   for _ in 0 ..< 5000 {
     z = z.after(msSys: testMillis)
@@ -269,7 +304,8 @@ private func withVersionNibble(_ hi: UInt64, _ nibble: UInt64) -> UInt64 {
 }
 
 @Test func zuidGoldenTimeRangesMatchTypeScript() throws {
-  let text = ZUID.create(millis: testMillis, sequence: 0, signature: 0).description
+  let text = ZUID.create(millis: testMillis, sequence: 0, signature: 0)
+    .description
   let six = try ZUID.timeRangeOf(String(text.prefix(6)))
   #expect(six.start == 1_794_182_391_954 && six.end == 1_794_182_407_099)
   let seven = try ZUID.timeRangeOf(String(text.prefix(7)))
@@ -284,8 +320,12 @@ private func withVersionNibble(_ hi: UInt64, _ nibble: UInt64) -> UInt64 {
 
 @Test func zuidTimeRangeRejectsEmptyTooLongOrInvalidPrefixes() {
   #expect(throws: ZUIDError.self) { try ZUID.timeRangeOf("") }
-  #expect(throws: ZUIDError.self) { try ZUID.timeRangeOf(String(repeating: "0", count: 12)) }
-  #expect(throws: ZUIDError.invalidCharacter("+")) { try ZUID.timeRangeOf("0+") }
+  #expect(throws: ZUIDError.self) { try ZUID.timeRangeOf(String(
+    repeating: "0",
+    count: 12,
+  )) }
+  #expect(throws: ZUIDError.invalidCharacter("+")) { try ZUID.timeRangeOf("0+")
+  }
 }
 
 @Test func zuidTimeRangeRejectsPrefixesThatNameNo64BitValue() {

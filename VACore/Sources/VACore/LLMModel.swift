@@ -1,5 +1,7 @@
-// Adapted from pi-coding-agent (https://github.com/earendil-works/pi, MIT License, Copyright (c) 2025 Mario Zechner)
-// for compatibility with pi's model config, and extended for IaPapo's application use (zuid).
+// Adapted from pi-coding-agent (https://github.com/earendil-works/pi, MIT
+// License, Copyright (c) 2025 Mario Zechner)
+// for compatibility with pi's model config, and extended for IaPapo's
+// application use (zuid).
 // The full MIT license text is in THIRD_PARTY_LICENSES.md at the repo root.
 
 import Foundation
@@ -10,7 +12,8 @@ public enum ModelInputModality: String, Codable, Equatable, Hashable, Sendable {
   case image
 }
 
-/// One request-wide pricing tier, matching pi's `ModelCostTier`. Applies when input tokens exceed `inputTokensAbove`.
+/// One request-wide pricing tier, matching pi's `ModelCostTier`. Applies when
+/// input tokens exceed `inputTokensAbove`.
 public struct ModelCostTier: Codable, Equatable, Hashable, Sendable {
   /// Use this tier when total request input exceeds this token count.
   public var inputTokensAbove: Double
@@ -24,7 +27,13 @@ public struct ModelCostTier: Codable, Equatable, Hashable, Sendable {
   public var cacheWrite: Double
 
   /// Creates a tier. All rates are USD per million tokens.
-  public init(inputTokensAbove: Double, input: Double, output: Double, cacheRead: Double, cacheWrite: Double) {
+  public init(
+    inputTokensAbove: Double,
+    input: Double,
+    output: Double,
+    cacheRead: Double,
+    cacheWrite: Double,
+  ) {
     self.inputTokensAbove = inputTokensAbove
     self.input = input
     self.output = output
@@ -43,11 +52,18 @@ public struct ModelCost: Codable, Equatable, Hashable, Sendable {
   public var cacheRead: Double
   /// Cache-write cost, USD per million tokens.
   public var cacheWrite: Double
-  /// Request-wide pricing tiers. The highest matching input threshold applies to the full request. Nil when absent.
+  /// Request-wide pricing tiers. The highest matching input threshold applies
+  /// to the full request. Nil when absent.
   public var tiers: [ModelCostTier]?
 
   /// Creates a cost record. All rates are USD per million tokens.
-  public init(input: Double, output: Double, cacheRead: Double, cacheWrite: Double, tiers: [ModelCostTier]? = nil) {
+  public init(
+    input: Double,
+    output: Double,
+    cacheRead: Double,
+    cacheWrite: Double,
+    tiers: [ModelCostTier]? = nil,
+  ) {
     self.input = input
     self.output = output
     self.cacheRead = cacheRead
@@ -56,7 +72,8 @@ public struct ModelCost: Codable, Equatable, Hashable, Sendable {
   }
 }
 
-/// Best-effort prompt cache lifetime in seconds for each retention tier, matching pi's `ModelPromptCache`.
+/// Best-effort prompt cache lifetime in seconds for each retention tier,
+/// matching pi's `ModelPromptCache`.
 public struct ModelPromptCache: Codable, Equatable, Hashable, Sendable {
   /// Lifetime of the short tier, in seconds.
   public var short: Double?
@@ -70,7 +87,8 @@ public struct ModelPromptCache: Codable, Equatable, Hashable, Sendable {
   }
 }
 
-/// Resize profile applied to an image before it enters history, matching pi's `ModelImageResizeOptions`.
+/// Resize profile applied to an image before it enters history, matching pi's
+/// `ModelImageResizeOptions`.
 public struct ModelImageResizeOptions: Codable, Equatable, Hashable, Sendable {
   /// Maximum width in pixels.
   public var maxWidth: Int?
@@ -82,7 +100,12 @@ public struct ModelImageResizeOptions: Codable, Equatable, Hashable, Sendable {
   public var jpegQuality: Int?
 
   /// Creates resize options. Nil fields are not applied.
-  public init(maxWidth: Int? = nil, maxHeight: Int? = nil, maxBytes: Int? = nil, jpegQuality: Int? = nil) {
+  public init(
+    maxWidth: Int? = nil,
+    maxHeight: Int? = nil,
+    maxBytes: Int? = nil,
+    jpegQuality: Int? = nil,
+  ) {
     self.maxWidth = maxWidth
     self.maxHeight = maxHeight
     self.maxBytes = maxBytes
@@ -92,7 +115,8 @@ public struct ModelImageResizeOptions: Codable, Equatable, Hashable, Sendable {
 
 /// Image limits, matching pi's `ModelImageInputLimits`.
 public struct ModelImageInputLimits: Codable, Equatable, Hashable, Sendable {
-  /// Cache-safe resize profile applied before a new image enters conversation history.
+  /// Cache-safe resize profile applied before a new image enters conversation
+  /// history.
   public var resize: ModelImageResizeOptions?
   /// Maximum images accepted in one provider message.
   public var maxPerMessage: Int?
@@ -100,7 +124,11 @@ public struct ModelImageInputLimits: Codable, Equatable, Hashable, Sendable {
   public var maxPerRequest: Int?
 
   /// Creates image limits. Nil fields are not enforced.
-  public init(resize: ModelImageResizeOptions? = nil, maxPerMessage: Int? = nil, maxPerRequest: Int? = nil) {
+  public init(
+    resize: ModelImageResizeOptions? = nil,
+    maxPerMessage: Int? = nil,
+    maxPerRequest: Int? = nil,
+  ) {
     self.resize = resize
     self.maxPerMessage = maxPerMessage
     self.maxPerRequest = maxPerRequest
@@ -115,16 +143,22 @@ public struct ModelInputLimits: Codable, Equatable, Hashable, Sendable {
   public var images: ModelImageInputLimits?
 
   /// Creates input limits. Nil fields are not enforced.
-  public init(maxRequestBytes: Int? = nil, images: ModelImageInputLimits? = nil) {
+  public init(
+    maxRequestBytes: Int? = nil,
+    images: ModelImageInputLimits? = nil,
+  ) {
     self.maxRequestBytes = maxRequestBytes
     self.images = images
   }
 }
 
-/// One model served by an endpoint. Field names and types follow pi's `Model` (`ai/src/types.ts`), so the two can be compared directly.
-/// IaPapo adds `zuid`, which pi does not have. `provider` holds the `zuid` of the endpoint that serves the model.
+/// One model served by an endpoint. Field names and types follow pi's `Model`
+/// (`ai/src/types.ts`), so the two can be compared directly.
+/// IaPapo adds `zuid`, which pi does not have. `provider` holds the `zuid` of
+/// the endpoint that serves the model.
 public struct LLMModel: Codable, Equatable, Hashable, Sendable {
-  /// pi `id`: model name sent to the server, as returned by `/v1/models`. Unique within a provider.
+  /// pi `id`: model name sent to the server, as returned by `/v1/models`.
+  /// Unique within a provider.
   public var id: String
   /// pi `name`: display name. Empty means use `id` (see `displayName`).
   public var name: String
@@ -136,7 +170,8 @@ public struct LLMModel: Codable, Equatable, Hashable, Sendable {
   public var type: String?
   /// pi `reasoning`: whether the model supports reasoning.
   public var reasoning: Bool
-  /// pi `thinkingLevelMap`: provider value per thinking level. A string is sent; nil (JSON null) hides the level.
+  /// pi `thinkingLevelMap`: provider value per thinking level. A string is
+  /// sent; nil (JSON null) hides the level.
   public var thinkingLevelMap: [String: String?]?
   /// pi `input`: modalities the model accepts.
   public var input: [ModelInputModality]
@@ -148,23 +183,30 @@ public struct LLMModel: Codable, Equatable, Hashable, Sendable {
   public var promptCache: ModelPromptCache?
   /// pi `contextWindow`: total context size in tokens.
   public var contextWindow: Int
-  /// pi `maxTokens`: hard cap on reply length, sent as `max_tokens`. Must be positive.
+  /// pi `maxTokens`: hard cap on reply length, sent as `max_tokens`. Must be
+  /// positive.
   public var maxTokens: Int
-  /// pi `samplingParams`: default sampling parameters, merged into each request body.
+  /// pi `samplingParams`: default sampling parameters, merged into each request
+  /// body.
   public var samplingParams: [String: JSONValue]?
-  /// pi `samplingParamsByThinkingLevel`: sampling overrides keyed by thinking level.
+  /// pi `samplingParamsByThinkingLevel`: sampling overrides keyed by thinking
+  /// level.
   public var samplingParamsByThinkingLevel: [String: [String: JSONValue]]?
   /// pi `headers`: request headers.
   public var headers: [String: String]?
-  /// pi `compat`: compatibility overrides for the wire protocol. Kept as JSON; pi's schema varies by `api`.
+  /// pi `compat`: compatibility overrides for the wire protocol. Kept as JSON;
+  /// pi's schema varies by `api`.
   public var compat: [String: JSONValue]?
-  /// pi `provider`: provider id that serves this model. IaPapo uses the endpoint's `zuid` text.
+  /// pi `provider`: provider id that serves this model. IaPapo uses the
+  /// endpoint's `zuid` text.
   public var provider: String
 
-  /// IaPapo: stable identity, generated once with `ZUID.create()`. Never changes. Pi has no equivalent.
+  /// IaPapo: stable identity, generated once with `ZUID.create()`. Never
+  /// changes. Pi has no equivalent.
   public let zuid: ZUID
 
-  /// Largest `maxTokens` accepted. Catches typos such as 1G while allowing million-token models.
+  /// Largest `maxTokens` accepted. Catches typos such as 1G while allowing
+  /// million-token models.
   public static let maxTokensLimit = 1_000_000
 
   /// Creates a model entry with pi's required fields.
@@ -187,7 +229,8 @@ public struct LLMModel: Codable, Equatable, Hashable, Sendable {
   ///   - headers: request headers.
   ///   - compat: compatibility overrides.
   ///   - provider: provider id that serves this model.
-  ///   - zuid: identity. Defaults to a new `ZUID`; pass one only when restoring.
+  ///   - zuid: identity. Defaults to a new `ZUID`; pass one only when
+  /// restoring.
   public init(
     id: String,
     name: String = "",
@@ -235,14 +278,17 @@ public struct LLMModel: Codable, Equatable, Hashable, Sendable {
     name.isEmpty ? id : name
   }
 
-  /// Display label: the first six characters of `zuid` followed by the display name, as in doc slugs.
+  /// Display label: the first six characters of `zuid` followed by the display
+  /// name, as in doc slugs.
   /// Use for display only. The full `zuid` is the identity.
   public var label: String {
     "\(zuid.text.prefix(6))-\(displayName)"
   }
 
-  /// Whether the entry can be used: `maxTokens` within `1 ... maxTokensLimit`, a non-empty `id`, and a positive `contextWindow`.
+  /// Whether the entry can be used: `maxTokens` within `1 ... maxTokensLimit`,
+  /// a non-empty `id`, and a positive `contextWindow`.
   public var isValid: Bool {
-    (1 ... Self.maxTokensLimit).contains(maxTokens) && !id.isEmpty && contextWindow > 0
+    (1 ... Self.maxTokensLimit).contains(maxTokens) && !id
+      .isEmpty && contextWindow > 0
   }
 }
