@@ -111,6 +111,7 @@ Status: draft. "Attention" is not yet defined precisely. This section records th
 - **Windows are durable.** A Chat is the first window, not the only one. A window must outlive its Chat, so a Chat is promoted to a durable window node when it ends.
 - **Attention decays and is reinforced.** A node's relevance is a function of how recently it was attended to and how often it was reinforced. Decay is computed at query time, so it changes without a write.
 - **Reinforcement comes from inspection and reuse.** Viewing a node, or reusing it through a proxy, is reinforcement. This resembles interval-based memorization: each reinforcement extends the interval before decay matters again.
+- **Attention belongs to a user.** Windows and reinforcement are per user, so the same node can be relevant to one user and cold for another. A node's shared structure is common; its attention state is per user.
 - **Hubs emerge from attention.** A hub is a node reinforced heavily across many windows.
 
 Open:

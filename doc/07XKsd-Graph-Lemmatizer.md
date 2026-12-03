@@ -7,7 +7,7 @@ slug: "07XKsd-Graph-Lemmatizer"
 status: "draft"
 tags: "(none)"
 type: "nameforma.md"
-updated: 2026-11-30
+updated: 2026-12-03
 zuid: 07XKsd9f4D4BGBjhguTbfQ
 ---
 
@@ -22,10 +22,10 @@ Exact forms live in `data` (the user sees the exact word); the lemmatized form l
 ## The process
 
 1. **Input** — exact-form text: the node's `name`, or any text the caller wants searchable.
-2. **Clean** — lowercase; replace anything that is not a Unicode letter, digit, or space with a space; collapse whitespace to single spaces; trim. Diacritics are preserved (ä, ö, ü, ā, ī, ṅ).
-3. **Normalize** (language-specific) — e.g. German `ae`→`ä`, `oe`→`ö`, `ue`→`ü`.
-4. **Tokenize** — word-by-word, no sentence context (`NLTokenizer(unit: .word)`).
-5. **Lemmatize** — word-by-word via `NLTagger(scheme: .lemma)`, no context. Word-by-word keeps results consistent and cache-friendly.
+2. **Clean** — NFC-normalize (so composed and decomposed accents yield the same tokens); lowercase; replace anything that is not a Unicode letter, digit, or space with a space; collapse whitespace to single spaces; trim. Diacritics are preserved (ä, ö, ü, ā, ī, ṅ).
+3. **Normalize** (language-specific) — e.g. German `ae`→`ä`, `oe`→`ö`, `ue`→`ü`. Not yet ported: VACore has no language-specific normalization.
+4. **Tokenize** — split the cleaned text on spaces; word-by-word, no sentence context.
+5. **Lemmatize** — word-by-word via `NLTagger(tagSchemes: [.lemma])`, no context. Word-by-word keeps results consistent and cache-friendly. The tagger is created lazily: once per call, and only when a word misses the cache.
 6. **Cache** — word→lemma, persisted per language; see below.
 7. **Space-pad** — `" lemma1 lemma2 ... lemman "` — the SQL-searchable form. A match requires the token surrounded by spaces, so `tea` does not match `teaches`.
 
@@ -33,7 +33,15 @@ Exact forms live in `data` (the user sees the exact word); the lemmatized form l
 
 - The cache is a word→lemma mapping, persisted as JSONL (one `{"word":"lemma"}` per line) per language.
 - Identity mappings (word == lemma) are skipped in the saved cache — `NLTagger` returns them automatically, so they add no value. About 48% of English lemmas are identities; skipping them shrinks the cache ~80% and speeds up the build (scv-app evidence: 20,922 → 3,351 entries, ~7.6% faster).
-- Language support: English, German, French, Italian, Russian (mapped to `NLLanguage`). Other languages — e.g. Pali — are unsupported. The intended behavior is identity fallback (lemma = word), which is not yet implemented; see Known issues.
+- Language support: VACore maps only `"en"` to `NLLanguage`. Every other code (e.g. Pali) takes the explicit identity fallback (lemma = word). The reference app also maps German, French, Italian and Russian; those are not yet ported.
+
+## Performance
+
+Measured 2026-12-03 on a development Mac, debug build, `swift test` (10,000 iterations per micro-benchmark, 1,000 per summary). Re-measure before relying on these numbers.
+
+- Cost is dominated by per-word tagging (~6 µs per word), not by tagger construction (~120 µs per `NLTagger`). The tagger is created lazily, once per call, and only on the first cache miss.
+- Measured on a 71-word summary: cold ~0.57 ms; warm, one long-lived instance ~0.045 ms (about half of that is `clean()`'s regex passes).
+- A new `Lemmatizer` per text discards the cache and pays the cold cost every time. Callers should keep one instance per language, reuse it, and call `saveCache()` after batches.
 
 ## Application: searching graph nodes
 
@@ -55,17 +63,20 @@ Space-padding is the false-match guard: a match requires the token surrounded by
 
 ## Known issues & improvements
 
-Analysis from reading the reference implementation (scv-app `Lemmatizer`), 2026-11-30. Items marked **verified** were checked against `scv-core/Sources/Lemmatizer.swift` on 2026-12-01.
+Originally from reading the reference implementation (scv-app `Lemmatizer`), 2026-11-30. Status below is for the VACore port, checked against `VACore/Sources/VACore/Lemmatizer.swift` on 2026-12-03.
 
-### Bugs / correctness
+### Resolved in VACore
 
-- **Empty-rawValue fallback** (verified, `Lemmatizer.swift:264-265`) — when `NLTagger` returns a non-nil tag with an empty `rawValue`, the lemma becomes `word + "2"` — a nonsense token that gets cached and persisted to the JSONL cache. Should fall back to `word`, like the `tag == nil` branch.
-- **Identity fallback not guaranteed** — unsupported languages (e.g. Pali) run the tagger with the default language (locale/English) rather than short-circuiting to identity; the claim that unsupported languages fall back to `lemma = word` is not currently true. Fix: if the language is unmapped, return the cleaned words unchanged. (Verified: `nlLanguage(for:)` returns `nil` for Pali and any unmapped code, `Lemmatizer.swift:187-203`.)
-- **Blind German digraph normalization** — `ae`→`ä`, `oe`→`ö`, `ue`→`ü` are applied to any word containing the digraph (e.g. `aerial`→`ärial`). Safer: only map when the word lacks the umlaut, or let the German tagger handle it.
-- **No Unicode normalization** — composed and decomposed accents produce different cache keys and different column strings (e.g. `café` vs `café`). Apply NFC in `clean()` (verified: `Lemmatizer.swift:169-181` has no normalization step). This also matters for search: SQLite `LIKE` compares stored code points, so a decomposed query accent will not match a composed stored one.
-- **`lemmatizeForSqlData` fallback breaks the contract** (verified, `Lemmatizer.swift:291`) — when the tagger yields no lemmas, it returns padded but un-lemmatized cleaned text. For Pali this is effectively the identity fallback, but only by accident: the tagger still runs first. Make the identity path explicit instead.
+- **Empty-rawValue fallback** — a tag with an empty `rawValue` keeps the word itself (`if let tag, !tag.rawValue.isEmpty`). The reference's `word + "2"` token is not reproduced.
+- **Identity fallback** — unmapped languages (e.g. Pali) return the cleaned words unchanged, without running the tagger.
+- **Unicode normalization** — NFC is applied in `clean()`, so composed and decomposed `café` produce the same cache key and column string. SQLite `LIKE` still compares stored code points, so store and query must both be NFC; the query path is not in VACore yet.
+- **`lemmatizeForSqlData` contract** — the identity path is explicit (no tagger runs for unmapped languages). Empty input returns `" "`.
 
-### Search-side improvements
+### Open
+
+- **Blind German digraph normalization** — not applicable yet: VACore does not map German. When German is ported, `ae`→`ä`, `oe`→`ö`, `ue`→`ü` must not apply blindly (`aerial`→`ärial`). Map only when the word lacks the umlaut, or let the German tagger handle it.
+
+### Search-side improvements (open, store/query path)
 
 - **Scoring (decided, per the graph model).** One point per distinct query lemma matched. No normalization. Ties are broken by incoming-edge count, so hubs rank higher. Distinct lemmas also dedupe a repeated query word, so `"head head"` counts once.
 - **Escape LIKE wildcards** (not yet in the source) — query lemmas containing `%` or `_` act as wildcards in `LIKE`, so they match too broadly. Escape them, with an `ESCAPE` clause.
@@ -85,7 +96,7 @@ Analysis from reading the reference implementation (scv-app `Lemmatizer`), 2026-
 
 ### Priority
 
-Fix the empty-rawValue fallback, the identity fallback, and NFC normalization. Escape `%` and `_` in query lemmas. Scoring is already decided; implement it as stated above.
+Done in VACore: empty-rawValue fallback, identity fallback, NFC normalization. Still open: escape `%` and `_` in query lemmas (query path), German normalization when German is ported. Scoring is already decided; implement it as stated above.
 
 ## References
 

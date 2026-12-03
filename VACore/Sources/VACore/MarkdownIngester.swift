@@ -20,9 +20,8 @@ public enum MarkdownIngesterError: Error, Equatable {
 /// The mapping (doc/07XN1j-ChatTurns-and-Provenance.md, "Self-validation"):
 /// - `zuid` and `slug` come from the doc's front matter.
 /// - `labels` are `["Markdown", "Artifact"]`.
-/// - `lemmas` are empty — the lemmatizer is not built yet, and the store
-///   never lemmatizes; the caller computes lemmas. Until the lemmatizer
-///   exists, search cannot match this node.
+/// - `lemmas` are empty — the caller computes them with `Lemmatizer`
+///   (not wired into this ingester yet); the store never lemmatizes.
 /// - `data` carries `contentRef` (the path as passed), `contentHash`
 ///   (SHA-256 of the file contents, lowercase hex), `stale` (false —
 ///   freshly derived), `name` (the first `# ` heading, or the slug's title
