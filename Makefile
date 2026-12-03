@@ -58,7 +58,8 @@ help:
 	@echo "  make report-loc   Print lines of tracked code by area and language"
 	@echo "  make test-all    Run VACore, VA app and wake-word matcher tests"
 	@echo "  make test-app     Run VA app tests"
-	@echo "  make test-core    Run VACore tests"
+	@echo "  make test-core    Run VACore tests (skips on-device model tests)"
+	@echo "  make test-integration Run VACore tests with on-device model tests enabled"
 	@echo "  make test-wakeword Run wake-word matcher unit tests, Core ML match and Swift front-end match"
 	@echo "  make wake-base    Train the base wake-word CNN and write a run folder (scripts/train.sh)"
 	@echo "  make wake-sample  Generate wake-word samples for every agent voice (scripts/sample_agents.sh)"
@@ -91,6 +92,10 @@ test-app:
 
 test-core:
 	swift test -c release --package-path VACore --filter VACoreTests
+
+# Same suite as test-core, with the `integration` tests (real on-device model, slow) enabled.
+test-integration:
+	VA_INTEGRATION=1 swift test -c release --package-path VACore --filter VACoreTests
 
 # Wake-word matcher end to end: its unit tests, Core ML vs PyTorch match on one run, and the
 # Swift front end vs Python features. RUN and TAKE are described at match. Without them, the match

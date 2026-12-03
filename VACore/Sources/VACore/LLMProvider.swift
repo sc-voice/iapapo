@@ -44,7 +44,7 @@ public enum LLMModelDefaults {
 /// `providers.<id>` entry.
 /// The API key is not encoded. It is stored in the Keychain, keyed by `zuid`.
 public struct LLMProvider: Codable, Equatable, Hashable, Sendable,
-  Identifiable
+  Identifiable, Summarizer
 {
   /// IaPapo identity, generated once with `ZUID.create()`. Never changes. Keys
   /// the Keychain item.
@@ -175,11 +175,34 @@ public struct LLMProvider: Codable, Equatable, Hashable, Sendable,
   ///   - prompt: the user's text, sent as the only message.
   ///   - model: the model id to request.
   /// - Returns: the model's reply text.
-  public func send(_ prompt: String, model: String) async throws -> String {
+  public func send(
+    _ prompt: String,
+    model: String,
+    sampling: SamplingMode = .sampled
+  ) async throws -> String {
     try await client.chat(
       [LLMMessage(role: .user, content: prompt)],
       model: model,
+      sampling: sampling,
     )
+  }
+
+  /// Summarizes `text` with this provider's resolved default model.
+  /// - Parameter text: the text to summarize.
+  /// - Returns: the summary text.
+  public func summarize(_ text: String, sampling: SamplingMode) async throws -> String {
+    try await send(
+      Self.summaryPrompt(for: text),
+      model: resolvedDefaultModel,
+      sampling: sampling
+    )
+  }
+
+  /// The prompt that asks a model to summarize `text`.
+  /// - Parameter text: the text to summarize.
+  /// - Returns: the instruction followed by the text.
+  public static func summaryPrompt(for text: String) -> String {
+    "Summarize the following text in 3 simple sentences, omitting data:\n\n" + text
   }
 
   /// The client for this provider's `api`: Apple's on-device model, or an
@@ -226,5 +249,23 @@ public struct LLMProvider: Codable, Equatable, Hashable, Sendable,
   /// - Parameter modelID: model id to find.
   public func model(id modelID: String) -> LLMModel? {
     models.first { $0.id == modelID }
+  }
+}
+
+/// Produces a short summary of a text. Callers depend only on this protocol.
+public protocol Summarizer: Sendable {
+  /// - Parameters:
+  ///   - text: the text to summarize.
+  ///   - sampling: how the summary is chosen. Summaries default to greedy.
+  /// - Returns: the summary text.
+  /// - Throws: the underlying provider error.
+  func summarize(_ text: String, sampling: SamplingMode) async throws -> String
+}
+
+extension Summarizer {
+  /// Summarizes greedily, so the same text gives the same summary for one
+  /// model version.
+  public func summarize(_ text: String) async throws -> String {
+    try await summarize(text, sampling: .greedy)
   }
 }

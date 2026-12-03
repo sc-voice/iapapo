@@ -58,6 +58,28 @@ public protocol LLMClient: Sendable {
   /// system message, if any, may come first.
   ///   - model: model id from the provider's `models`. Implementations with one
   /// fixed model may ignore it.
+  /// - Parameter sampling: how the reply is chosen. `.greedy` is repeatable for
+  /// one model version; `.sampled` varies between runs.
   /// - Returns: the assistant's reply text.
-  func chat(_ messages: [LLMMessage], model: String) async throws -> String
+  func chat(
+    _ messages: [LLMMessage],
+    model: String,
+    sampling: SamplingMode
+  ) async throws -> String
+}
+
+/// How a model chooses its reply.
+public enum SamplingMode: Sendable, Equatable {
+  /// Always the most likely token, so the same input gives the same output
+  /// for one model version.
+  case greedy
+  /// Sampled from the model's distribution, so output varies between runs.
+  case sampled
+}
+
+extension LLMClient {
+  /// Sends with sampled output, the default for chat replies.
+  public func chat(_ messages: [LLMMessage], model: String) async throws -> String {
+    try await chat(messages, model: model, sampling: .sampled)
+  }
 }

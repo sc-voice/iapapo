@@ -36,6 +36,8 @@ public struct OpenAICompletionsClient: LLMClient {
 
     let model: String
     let messages: [Message]
+    /// Nil omits the field, so the server's default applies.
+    let temperature: Double?
   }
 
   /// Response body from `POST /chat/completions`. Only the fields the app
@@ -58,7 +60,8 @@ public struct OpenAICompletionsClient: LLMClient {
   ///   - model: model id from `GET {baseUrl}/models`.
   /// - Returns: the assistant's reply text.
   public func chat(_ messages: [LLMMessage],
-                   model: String) async throws -> String
+                   model: String,
+                   sampling: SamplingMode) async throws -> String
   {
     guard let base = URL(string: baseUrl), base.scheme != nil else {
       throw LLMClientError.invalidBaseURL
@@ -76,6 +79,7 @@ public struct OpenAICompletionsClient: LLMClient {
         role: $0.role.rawValue,
         content: $0.content,
       ) },
+      temperature: sampling == .greedy ? 0 : nil,
     )
     let payload = try JSONEncoder().encode(body)
     request.httpBody = payload

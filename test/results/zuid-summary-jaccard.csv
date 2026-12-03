@@ -1,0 +1,102 @@
+run,source,summary,jaccard_vs_greedy
+0,fm-greedy,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes using fewer characters.",1.000
+1,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for concise reference to nodes. The short form enables people and agents to quickly identify nodes.",0.733
+2,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for quick reference. Its short form enables people and agents to refer to nodes using fewer characters.",0.929
+3,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for a concise reference to nodes. This short form enables people and agents to refer to nodes using fewer characters.",0.862
+4,swift-sampled,"A ZUID is a 22-character identifier used to categorize nodes. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes with fewer characters.",0.867
+5,swift-sampled,A ZUID is a 22-character identifier. It sorts by creation time. Its short form allows people and agents to refer to nodes with a few characters.,0.613
+6,swift-sampled,"A ZUID is a 22-character identifier. It is sorted by creation time, allowing for a concise reference to nodes. The short form enables people and agents to refer to nodes with fewer characters.",0.800
+7,swift-sampled,A ZUID is a 22-character identifier. It sorts by creation time. Its short form allows people and agents to refer to nodes with a few characters.,0.613
+8,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a short form.",0.741
+9,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a short form.",0.741
+10,swift-sampled,A ZUID is a 22-character identifier used to sort nodes by creation time. Its short form allows people and agents to refer to nodes using just a few characters.,0.545
+11,swift-sampled,"A ZUID is a 22-character identifier. It is sorted by creation time, allowing for a concise reference to nodes. This short form enables people and agents to refer to nodes using fewer characters.",0.800
+12,swift-sampled,"A ZUID is a 22-character identifier. It is sorted by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes with fewer characters.",0.862
+13,swift-sampled,"A ZUID is a 22-character identifier used for nodes. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes with fewer characters.",0.897
+14,swift-sampled,A ZUID is a 22-character identifier. It is sorted by creation time. Its short form allows people and agents to refer to nodes with a few characters.,0.562
+15,swift-sampled,"A ZUID is a 22-character identifier. It is sorted by creation time, allowing for a concise reference to nodes. The short form enables people and agents to quickly refer to these nodes.",0.710
+16,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a short form.",0.741
+17,swift-sampled,A ZUID is a 22-character identifier used to sort nodes by creation time. Its short form allows people and agents to refer to nodes with just a few characters. This system provides a concise way to identify nodes efficiently.,0.415
+18,swift-sampled,"A ZUID is a 22-character identifier. It is sorted by creation time, allowing for concise referencing of nodes. The short form enables people and agents to refer to nodes efficiently.",0.656
+19,swift-sampled,"A ZUID is a 22-character identifier. It is sorted by creation time, allowing people and agents to refer to nodes using a short form.",0.679
+20,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes with fewer characters.",0.929
+21,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for quick reference by people and agents. The short form enables concise identification of nodes.",0.733
+22,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a shorter form.",0.679
+23,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes using a few characters.",0.929
+24,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for concise reference to nodes. The short form enables quick identification by people and agents.",0.793
+25,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for a concise reference to nodes. The short form enables quick identification by people and agents.",0.793
+26,swift-sampled,A ZUID is a 22-character identifier. It is sorted by creation time. Its short form allows people and agents to refer to nodes with a few characters.,0.562
+27,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a short form.",0.741
+28,swift-sampled,"A ZUID is a 22-character identifier. It is sorted by creation time, allowing for a concise reference to nodes. The short form enables people and agents to quickly refer to nodes.",0.733
+29,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a shorter form.",0.679
+30,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for concise referencing of nodes. The short form enables people and agents to refer to nodes efficiently.",0.710
+31,swift-sampled,A ZUID is a 22-character identifier used to sort nodes by creation time. Its short form allows people and agents to refer to nodes using just a few characters.,0.545
+32,swift-sampled,A ZUID is a 22-character identifier used to sort nodes by creation time. Its short form allows people and agents to refer to nodes using just a few characters.,0.545
+33,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for concise reference by people and agents.",0.571
+34,swift-sampled,"A ZUID is a 22-character identifier used for organizing nodes. It sorts by creation time, making it easier to reference nodes. The short form allows people and agents to quickly refer to nodes using just a few characters.",0.657
+35,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a short form.",0.741
+36,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes using fewer characters.",1.000
+37,swift-sampled,"A ZUID is a 22-character identifier. It is sorted by creation time, allowing people and agents to refer to nodes using a shorter form.",0.621
+38,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for a concise reference to nodes. The short form enables people and agents to refer to nodes using fewer characters.",0.929
+39,swift-sampled,"A ZUID is a 22-character identifier. It is sorted by creation time, allowing for a concise reference to nodes. The short form enables people and agents to refer to nodes with fewer characters.",0.800
+40,swift-sampled,A ZUID is a 22-character identifier. It sorts by creation time. Its short form allows people and agents to refer to nodes with a few characters.,0.613
+41,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for a concise reference to nodes. The short form enables people and agents to quickly refer to specific nodes.",0.767
+42,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for concise reference by people and agents.",0.571
+43,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for concise reference. This feature enables people and agents to refer to nodes using just a few characters.",0.688
+44,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a shorter form.",0.679
+45,swift-sampled,"A ZUID is a 22-character identifier used to track nodes. It is sorted by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes using fewer characters.",0.867
+46,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes with fewer characters.",0.929
+47,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for concise reference. The short form enables people and agents to refer to nodes with fewer characters.",0.862
+48,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a shorter form.",0.679
+49,swift-sampled,A ZUID is a 22-character identifier used for sorting by creation time. Its short form allows people and agents to refer to nodes using a few characters. This system provides a concise way to identify nodes efficiently.,0.487
+50,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes with fewer characters.",0.929
+51,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a short form.",0.741
+52,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a shorter form.",0.679
+53,swift-sampled,"A ZUID is a 22-character identifier. It is sorted by creation time, allowing for a concise reference to nodes. The short form enables people and agents to quickly refer to nodes.",0.733
+54,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a shorter form.",0.679
+55,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a short form.",0.741
+56,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a shorter form.",0.679
+57,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a shorter form.",0.679
+58,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes using fewer characters.",1.000
+59,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for concise reference by people and agents.",0.571
+60,swift-sampled,A ZUID is a 22-character identifier used to sort by creation time. Its short form allows people and agents to refer to nodes with a few characters. This system provides a concise way to identify and organize nodes.,0.425
+61,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes with fewer characters.",0.929
+62,swift-sampled,"A ZUID is a 22-character identifier used for nodes. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes with fewer characters.",0.897
+63,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for quick reference by people and agents. The short form enables concise identification of nodes.",0.733
+64,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes with just a few characters.",0.833
+65,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a short form.",0.741
+66,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes using fewer characters.",1.000
+67,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a shorter form.",0.679
+68,swift-sampled,"A ZUID is a 22-character identifier used for nodes. It sorts by creation time, allowing for concise reference. The short form enables people and agents to quickly refer to nodes.",0.767
+69,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a shorter form.",0.679
+70,swift-sampled,A ZUID is a 22-character identifier used to sort nodes by creation time. Its short form allows people and agents to refer to nodes with just a few characters. This system enhances efficiency in identifying and managing nodes.,0.415
+71,swift-sampled,A ZUID is a 22-character identifier. It sorts by creation time. Its short form allows people and agents to refer to nodes using a few characters.,0.667
+72,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a short form.",0.741
+73,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a short form.",0.741
+74,swift-sampled,"A ZUID is a 22-character identifier. It is sorted by creation time, allowing for quick reference. Its short form enables people and agents to refer to nodes with fewer characters.",0.800
+75,swift-sampled,"A ZUID is a 22-character identifier. It is sorted by creation time, allowing for concise references to nodes. The short form enables people and agents to quickly refer to these nodes.",0.656
+76,swift-sampled,A ZUID is a 22-character identifier used to sort nodes by creation time. Its short form allows people and agents to refer to nodes using fewer characters. This system provides a concise way to identify nodes.,0.514
+77,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a shorter form.",0.679
+78,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for a concise reference to nodes. The short form enables people and agents to quickly refer to these nodes.",0.767
+79,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for concise reference to nodes. The short form enables quick identification by people and agents.",0.793
+80,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for concise referencing of nodes. The short form enables quick identification by people and agents.",0.677
+81,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for concise reference to nodes. This short form enables people and agents to quickly identify nodes.",0.677
+82,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a short form.",0.741
+83,swift-sampled,"A ZUID is a 22-character identifier. It is sorted by creation time, allowing for concise reference to nodes. The short form enables quick identification by people and agents.",0.733
+84,swift-sampled,A ZUID is a 22-character identifier. It sorts by creation time. The short form allows people and agents to refer to nodes with fewer characters.,0.724
+85,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes with fewer characters.",0.929
+86,swift-sampled,A ZUID is a 22-character identifier used to sort nodes by creation time. Its short form allows people and agents to refer to nodes with just a few characters. This format enhances efficiency in identifying and managing nodes.,0.415
+87,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes with fewer characters.",0.929
+88,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a short form.",0.741
+89,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a short form.",0.741
+90,swift-sampled,"A ZUID is a 22-character identifier. It is sorted by creation time, allowing for a concise reference to nodes. The short form enables people and agents to refer to nodes efficiently.",0.733
+91,swift-sampled,A ZUID is a 22-character identifier used to sort nodes by creation time. Its short form allows people and agents to refer to nodes with fewer characters.,0.562
+92,swift-sampled,"A ZUID is a 22-character identifier. It is sorted by creation time, allowing for a concise reference to nodes. The short form enables people and agents to quickly refer to nodes using fewer characters.",0.833
+93,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a shorter form.",0.679
+94,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes using fewer characters.",1.000
+95,swift-sampled,A ZUID is a 22-character identifier. It sorts by creation time. Its short form allows people and agents to refer to nodes with fewer characters.,0.667
+96,swift-sampled,A ZUID is a 22-character identifier. It sorts by creation time. Its short form allows people and agents to refer to nodes with just a few characters.,0.594
+97,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes with fewer characters.",0.929
+98,swift-sampled,"A ZUID is a 22-character identifier. It sorts by creation time, allowing people and agents to refer to nodes using a short form.",0.741
+99,swift-sampled,"A ZUID is a 22-character identifier used to categorize nodes. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes with fewer characters.",0.867
+100,swift-sampled,"A ZUID is a 22-character identifier used to categorize nodes. It sorts by creation time, allowing for quick reference. The short form enables people and agents to refer to nodes using fewer characters.",0.931

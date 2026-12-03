@@ -61,7 +61,8 @@ import Foundation
     ///   - model: ignored. The framework has one fixed model, `system`.
     /// - Returns: the model's reply text.
     public func chat(_ messages: [LLMMessage],
-                     model: String) async throws -> String
+                     model: String,
+                     sampling: SamplingMode) async throws -> String
     {
       VALogger.log.info("chat model=\(model) messages=\(messages.count)")
       if let message = Self.unavailableMessage {
@@ -107,7 +108,10 @@ import Foundation
       )
       VALogger.log.info("respond transcriptEntries=\(entries.count)")
       VALogger.log.info("respond prompt: \(last.content)")
-      let reply = try await session.respond(to: last.content).content
+      let options = sampling == .greedy
+        ? GenerationOptions(samplingMode: .greedy)
+        : GenerationOptions()
+      let reply = try await session.respond(to: last.content, options: options).content
       VALogger.log.info("respond reply: \(reply)")
       return reply
     }

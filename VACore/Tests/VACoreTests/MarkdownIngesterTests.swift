@@ -46,11 +46,30 @@ private func removeFixture(_ path: String) {
   try? FileManager.default.removeItem(atPath: directory)
 }
 
-@Test func ingestsFixtureDoc() throws {
+/// A stub summarizer: records the text it was asked to summarize and returns
+/// a fixed summary, so ingestion tests stay deterministic and offline.
+private actor StubSummarizer: Summarizer {
+  let summary: String
+  private(set) var input: String?
+
+  init(summary: String = "stub summary") {
+    self.summary = summary
+  }
+
+  func summarize(_ text: String, sampling: SamplingMode) async throws -> String {
+    input = text
+    return summary
+  }
+}
+
+@Test func ingestsFixtureDoc() async throws {
   let path = try writeFixture()
   defer { removeFixture(path) }
 
-  let node = try MarkdownIngester().ingest(path)
+  let node = try await MarkdownIngester().ingest(
+    path,
+    summarizer: StubSummarizer(),
+  )
 
   #expect(node.zuid == fixtureZuid())
   #expect(node.slug == "07XN1j-Fixture-Doc")
@@ -60,7 +79,8 @@ private func removeFixture(_ path: String) {
   #expect(node.data["contentRef"] == .string(path))
   #expect(node.data["stale"] == .bool(false))
   #expect(node.data["name"] == .string("Fixture Title"))
-  #expect(node.data["summary"] == .string("A fixture document."))
+  // The summary comes from the summarizer, not the front matter.
+  #expect(node.data["summary"] == .string("stub summary"))
   #expect(node.data["updated"] == .string("2026-12-02"))
 
   let bytes = try Data(contentsOf: URL(fileURLWithPath: path))
@@ -70,84 +90,186 @@ private func removeFixture(_ path: String) {
   #expect(node.data["contentHash"] == .string(expectedHash))
 }
 
-@Test func contentHashChangesWithContent() throws {
+@Test func summaryExcludesYAMLFrontMatter() async throws {
+  let path = try writeFixture()
+  defer { removeFixture(path) }
+  let stub = StubSummarizer()
+
+  _ = try await MarkdownIngester().ingest(path, summarizer: stub)
+
+  let input = await stub.input
+  #expect(input?.contains("# Fixture Title") == true)
+  #expect(input?.contains("Fixture body.") == true)
+  // The YAML front matter is never sent to the summarizer.
+  #expect(input?.contains("---") == false)
+  #expect(input?.contains("zuid:") == false)
+  #expect(input?.contains("slug:") == false)
+  #expect(input?.contains("description:") == false)
+  #expect(input?.contains("updated:") == false)
+}
+
+@Test func contentHashChangesWithContent() async throws {
   let path1 = try writeFixture()
   let path2 = try writeFixture(body: "# Fixture Title\n\nA different body.\n")
   defer { removeFixture(path1); removeFixture(path2) }
 
-  let node1 = try MarkdownIngester().ingest(path1)
-  let node2 = try MarkdownIngester().ingest(path2)
+  let stub = StubSummarizer()
+  let node1 = try await MarkdownIngester().ingest(path1, summarizer: stub)
+  let node2 = try await MarkdownIngester().ingest(path2, summarizer: stub)
 
   #expect(node1.data["contentHash"] != node2.data["contentHash"])
 }
 
-@Test func fallsBackToSlugTitleWhenNoHeading() throws {
+@Test func fallsBackToSlugTitleWhenNoHeading() async throws {
   let path = try writeFixture(body: "No heading here.\n")
   defer { removeFixture(path) }
 
-  let node = try MarkdownIngester().ingest(path)
+  let node = try await MarkdownIngester().ingest(
+    path,
+    summarizer: StubSummarizer(),
+  )
 
   #expect(node.data["name"] == .string("Fixture Doc"))
 }
 
-@Test func throwsOnMissingFrontMatter() throws {
+@Test func throwsOnMissingFrontMatter() async throws {
   let path = try writeFixture(
     frontMatter: "# Not front matter\n",
     body: "body\n",
   )
   defer { removeFixture(path) }
 
-  #expect(throws: MarkdownIngesterError.missingFrontMatter) {
-    try MarkdownIngester().ingest(path)
+  await #expect(throws: MarkdownIngesterError.missingFrontMatter) {
+    try await MarkdownIngester().ingest(path, summarizer: StubSummarizer())
   }
 }
 
-@Test func throwsOnMalformedFrontMatter() throws {
+@Test func throwsOnMalformedFrontMatter() async throws {
   let path = try writeFixture(frontMatter: "---\nslug not a pair\n---")
   defer { removeFixture(path) }
 
-  #expect(
+  await #expect(
     throws: MarkdownIngesterError.malformedFrontMatter("slug not a pair"),
   ) {
-    try MarkdownIngester().ingest(path)
+    try await MarkdownIngester().ingest(path, summarizer: StubSummarizer())
   }
 }
 
-@Test func throwsOnMissingZUID() throws {
+@Test func throwsOnMissingZUID() async throws {
   let path = try writeFixture(
     frontMatter: "---\nslug: \"07XN1j-Fixture-Doc\"\n---",
   )
   defer { removeFixture(path) }
 
-  #expect(throws: MarkdownIngesterError.missingField("zuid")) {
-    try MarkdownIngester().ingest(path)
+  await #expect(throws: MarkdownIngesterError.missingField("zuid")) {
+    try await MarkdownIngester().ingest(path, summarizer: StubSummarizer())
   }
 }
 
-@Test func throwsOnMissingSlug() throws {
+@Test func throwsOnMissingSlug() async throws {
   let path = try writeFixture(
     frontMatter: "---\nzuid: \(fixtureZuid().description)\n---",
   )
   defer { removeFixture(path) }
 
-  #expect(throws: MarkdownIngesterError.missingField("slug")) {
-    try MarkdownIngester().ingest(path)
+  await #expect(throws: MarkdownIngesterError.missingField("slug")) {
+    try await MarkdownIngester().ingest(path, summarizer: StubSummarizer())
   }
 }
 
-@Test func throwsOnInvalidZUID() throws {
+@Test func throwsOnInvalidZUID() async throws {
   let path = try writeFixture(
     frontMatter: "---\nzuid: not-a-zuid\nslug: \"07XN1j-Fixture-Doc\"\n---",
   )
   defer { removeFixture(path) }
 
-  #expect(throws: MarkdownIngesterError.invalidZUID("not-a-zuid")) {
-    try MarkdownIngester().ingest(path)
+  await #expect(throws: MarkdownIngesterError.invalidZUID("not-a-zuid")) {
+    try await MarkdownIngester().ingest(path, summarizer: StubSummarizer())
   }
 }
 
-@Test func throwsOnMissingFile() {
-  #expect(throws: MarkdownIngesterError.unreadableFile("/nonexistent/doc.md")) {
-    try MarkdownIngester().ingest("/nonexistent/doc.md")
+@Test func throwsOnMissingFile() async throws {
+  await #expect(
+    throws: MarkdownIngesterError.unreadableFile("/nonexistent/doc.md"),
+  ) {
+    try await MarkdownIngester().ingest(
+      "/nonexistent/doc.md",
+      summarizer: StubSummarizer(),
+    )
   }
+}
+
+/// Integration test: needs the on-device Apple model. Checks shape, not
+/// wording, since the model's output varies between runs. The summary is
+/// derived from the Markdown body alone — never the YAML front matter.
+/// The test input is the ZUID spec in doc/, not a copy of it.
+/// Tag for tests that use the real on-device model. Run with `make test-integration`.
+extension Tag {
+  @Tag static var integration: Self
+}
+
+@Test(
+  .tags(.integration),
+  .enabled(
+    if: ProcessInfo.processInfo.environment["VA_INTEGRATION"] != nil,
+    "set VA_INTEGRATION=1 to run tests that use the on-device model",
+  ),
+)
+func ingestsDocWithActualSummary() async throws {
+  // #filePath is VACore/Tests/VACoreTests/MarkdownIngesterTests.swift; the
+  // repo root is four levels up.
+  let repo = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent()
+  let url = repo.appendingPathComponent(
+    "doc/07XNJx-ZUID-A-FuzzyID-for-Humans.md",
+  )
+
+  let node = try await MarkdownIngester().ingest(
+    url.path,
+    summarizer: LLMProvider.appleFoundationModels,
+  )
+
+  // Deterministic fields: exact values from the doc's front matter and body.
+  let expectedZUID = try ZUID.fromString("07XNJxkTgVQCO_mij8uSf1")
+  #expect(node.zuid == expectedZUID)
+  #expect(node.slug == "07XNJx-ZUID-A-FuzzyID-for-Humans")
+  #expect(node.labels == ["Markdown", "Artifact"])
+  #expect(node.data["name"] == .string("ZUID: A FuzzyID for Humans"))
+  #expect(node.data["stale"] == .bool(false))
+  #expect(node.data["contentRef"] == .string(url.path))
+
+  let bytes = try Data(contentsOf: url)
+  let expectedHash = SHA256.hash(data: bytes)
+    .compactMap { String(format: "%02x", $0) }
+    .joined()
+  #expect(node.data["contentHash"] == .string(expectedHash))
+
+  // Summary: content checks that do not depend on wording.
+  guard case .string(let summary) = node.data["summary"] else {
+    Issue.record("ingest produced no summary")
+    return
+  }
+
+  #expect(!summary.isEmpty)
+  #expect(summary.lowercased().contains("zuid"))
+  let sentences = summary.filter { ".!?".contains($0) }.count
+  #expect((2 ... 4).contains(sentences))
+
+  // The reference text for parity testing was generated by scripts/summarize.sh
+  // Scores are stable but prone to envornmental drift, so parity is pragmatically low
+  let reference = "ZUID is a 22-character identifier designed for humans and agents, offering brevity, uniqueness, and clear time sorting using a modified UUID format. It uses a base-63 encoding with two parts—a timestamp and a signature—allowing mnemonic nicknames that are easy to remember and type. The system supports meaningful grouping, audio recognition, and double-click usability while maintaining sortability and identity."
+  let overlap = jaccard(wordSet(summary), wordSet(reference))
+  print("DEBUG-OVERLAP-SCORE: \(overlap)")
+  if overlap < 0.4 { // low expectations but accounts for variation of expression
+    print("DEBUG-INGESTED: \(summary)")
+    print("DEBUG-REFERENCE: \(reference)")
+  }
+  #expect(overlap >= 0.5)
+  // The summary is derived from the body, not the YAML front matter.
+  #expect(!summary.contains("---"))
+  #expect(!summary.contains("zuid:"))
+  #expect(!summary.contains("slug:"))
+  #expect(!summary.contains("description:"))
+  #expect(!summary.contains("agent_instructions:"))
 }

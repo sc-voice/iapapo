@@ -1,4 +1,4 @@
-<!-- Test fixture: the body of a ZUID spec with its front matter removed. Source: nx-nameforma articles. -->
+<!-- Test fixture: the body of a ZUID spec with its front matter removed. Aligned with the Swift implementation: VACore/Sources/VACore/ZUID.swift and VACore/Sources/VACore/OPB63_64.swift (originally sourced from nx-nameforma articles). -->
 # ZUID: A FuzzyID for Humans
 
 ## 1. Requirements
@@ -130,9 +130,9 @@ This document specifies ZUID, a 128-bit identifier. It defines:
 
 - the binary form, which is a standard UUIDv7 (RFC 9562);
 - the text form, a 22-character string;
-- the operations in `src/zuid.ts`, and the OPB63_64 codec in `src/opb63_64.ts` that the text form uses.
+- the operations in `VACore/Sources/VACore/ZUID.swift`, and the OPB63_64 codec in `VACore/Sources/VACore/OPB63_64.swift` that the text form uses.
 
-Where this document and the code disagree, the code and its tests in `test/zuid.ts` and `test/opb63_64.ts` are authoritative. Those tests are the conformance suite.
+Where this document and the code disagree, the code and its tests in `VACore/Tests/VACoreTests/ZUIDTests.swift` and `VACore/Tests/VACoreTests/OPB63_64Tests.swift` are authoritative. Those tests are the conformance suite.
 
 ## 2. Binary Form
 
@@ -150,13 +150,13 @@ The buffer is a valid UUIDv7. The constructor rejects any buffer that is not 16 
 
 ### 2.1 Creation
 
-`ZUID.create(millis?, sequence?, signature?)`
+`ZUID.create(millis:sequence:signature:)`
 
-- `millis` defaults to `Date.now()`. It is written as 48 bits.
-- `sequence` defaults to 12 random bits. A supplied value is masked to its low 12 bits; it is not range-checked.
+- `millis` defaults to the current time (`nowMillis()`). It is precondition-checked to fit 48 bits.
+- `sequence` defaults to 12 random bits. A supplied value is precondition-checked to fit 12 bits (0–4095); it is not masked.
 - `signature` defaults to 62 random bits. A supplied value is masked to its low 62 bits, so bits 62 and 63 are dropped.
 
-`ZUID.forSignature(sig)` is `create(Date.now(), undefined, sig)`.
+`ZUID.forSignature(_ signature:)` is `create(millis: nowMillis(), signature: signature)`.
 
 ### 2.2 Accessors
 
@@ -164,10 +164,12 @@ The buffer is a valid UUIDv7. The constructor rejects any buffer that is not 16 
 |--------|--------|
 | `timestamp` | Unix milliseconds, from bytes 0–5 |
 | `sequence` | 12-bit sequence |
-| `signature` | 62-bit signature, as a bigint |
-| `toBuffer()`, `toUUIDv7()` | A copy of the 16 bytes |
-| `compare(other)` | Byte-wise comparison of the 16-byte buffers: −1, 0 or 1 |
-| `equals(other)` | True if the 16 bytes are identical |
+| `signature` | 62-bit signature, as a `UInt64` (variant bits excluded) |
+| `bytes` | The 16-byte UUIDv7 buffer (value type) |
+| `<` | Byte-wise comparison of the 16-byte buffers: time, then sequence, then signature |
+| `==` | True if the 16 bytes are identical |
+| `text` (`description`) | The 22-character text form |
+| `timeId` | The first 11 characters of `text` |
 
 Comparison orders by time, then sequence, then signature, because those fields are laid out in that order in the buffer.
 
@@ -178,32 +180,32 @@ The text form is 22 characters with no hyphens or other punctuation. It is two 1
 - **hi block** (characters 0–10): the 64-bit value of bytes 0–7, with the version nibble replaced by `15`.
 - **lo block** (characters 11–21): the 64-bit value of bytes 8–15, unchanged.
 
-Each block is encoded with OPB63_64 (section 5). `toString()` produces this form.
+Each block is encoded with OPB63_64 (section 5). `text` produces this form.
 
 ### 3.1 Version Nibble
 
 The binary version nibble is `7`. In the text form it is `15` (`F`). The nibble occupies bits 12–15 of the hi value, which is below the 48-bit timestamp (bits 16–63). Changing it therefore never changes a prefix's time window.
 
-Every ZUID uses the same text version, so text comparison and binary comparison give the same order. This is tested in `test/zuid.ts`.
+Every ZUID uses the same text version, so text comparison and binary comparison give the same order. This is tested in `VACore/Tests/VACoreTests/ZUIDTests.swift`.
 
 ### 3.2 Parsing
 
-`ZUID.fromString(text)`:
+`ZUID.fromString(_:)`:
 
-- requires exactly 22 characters, otherwise throws `RangeError`;
-- decodes each block with OPB63_64, which throws `Error` for a character outside the alphabet and `RangeError` for a block whose value exceeds 2^64 − 1;
-- requires the hi block's version nibble to be `15`, otherwise throws `RangeError`;
-- sets the binary version nibble to `7` and builds the 16-byte buffer.
+- requires exactly 22 characters, otherwise throws `ZUIDError.wrongTextLength`;
+- decodes each block with OPB63_64, which throws `OPB63_64Error.invalidCharacter` for a character outside the alphabet and `OPB63_64Error.exceeds64Bits` for a block whose value exceeds 2^64 − 1;
+- requires the hi block's version nibble to be `15`, otherwise throws `ZUIDError.textVersionNot15`;
+- sets the binary version nibble to `7`, then builds the 16-byte buffer through the constructor, which re-validates the variant bits (`ZUIDError.notUUIDv7`).
 
-`timeId()` returns the first 11 characters of `toString()`.
+`timeId` returns the first 11 characters of `text`.
 
 ## 4. Time Windows
 
-`ZUID.timeRangeOf(prefix)` returns `{ start, end }` in Unix milliseconds for a text prefix of 1 to 11 characters. Every ZUID whose text begins with `prefix` has a timestamp in `[start, end)`.
+`ZUID.timeRangeOf(_:)` returns `(start: UInt64, end: UInt64)` in Unix milliseconds for a text prefix of 1 to 11 characters. Every ZUID whose text begins with `prefix` has a timestamp in `[start, end)`.
 
 - The window is the exact range of the prefix, rounded outward to whole milliseconds. Each end can be up to 1 ms wider than the exact bounds.
 - The exact width of an n-character prefix is 63^(11−n) / 2^16 ms.
-- `timeRangeOf` throws `RangeError` for a prefix of length 0 or above 11, or one whose value exceeds 2^64 − 1. It throws `Error` for a character outside the alphabet.
+- `timeRangeOf` throws `ZUIDError.timePrefixLength` for a prefix of length 0 or above 11, `ZUIDError.invalidCharacter` for a character outside the alphabet, and `ZUIDError.prefixExceeds64Bits` for a prefix whose value exceeds 2^64 − 1.
 
 | Prefix length | Approximate width |
 |---------------|-------------------|
@@ -219,14 +221,14 @@ OPB63_64 encodes an unsigned 64-bit value as a fixed-width, order-preserving bas
 
 - **Alphabet**, in digit order: `0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz`. This is ASCII code-point order, so string comparison of equal-length encodings equals numeric comparison.
 - **Width**: every encoding is exactly 11 characters, because 63^10 < 2^64 ≤ 63^11.
-- **Encoding**: most significant digit first. `encode(value)` takes a bigint in [0, 2^64 − 1] and throws `RangeError` otherwise, including for non-bigint input.
-- **Decoding**: `decode(s)` requires exactly 11 characters, otherwise `RangeError`. A character outside the alphabet throws `Error`. A value of 2^64 or more throws `RangeError`, so `zzzzzzzzzzz` is rejected.
+- **Encoding**: most significant digit first. `encode(_:)` takes a `UInt64`, which is always in range; it cannot fail.
+- **Decoding**: `decode(_:)` requires exactly 11 characters, otherwise `OPB63_64Error.wrongLength`. A character outside the alphabet throws `OPB63_64Error.invalidCharacter`. A value of 2^64 or more throws `OPB63_64Error.exceeds64Bits`, so `zzzzzzzzzzz` is rejected.
 
 ## 6. Ordering and Uniqueness
 
 - **Time order.** IDs sort first by their 48-bit millisecond timestamp.
 - **No monotonic guarantee from `create()`.** Two IDs created in the same millisecond with default arguments have random sequences, so their order is arbitrary.
-- **Strictly increasing chains.** `after(msSys = Date.now())` returns an ID that compares strictly greater than the receiver and keeps its signature:
+- **Strictly increasing chains.** `after(msSys:)`, defaulting to the current time (`nowMillis()`), returns an ID that compares strictly greater than the receiver and keeps its signature:
   - if `msSys` is later than the receiver's time, the result has time `msSys` and sequence 0;
   - otherwise, if the receiver's sequence is below 4095, the result has the same time and sequence + 1;
   - otherwise the result has time + 1 ms and sequence 0.
@@ -236,12 +238,15 @@ OPB63_64 encodes an unsigned 64-bit value as a fixed-width, order-preserving bas
 
 | Condition | Error |
 |-----------|-------|
-| Buffer not 16 bytes | `Error` |
-| Buffer version not 7 or variant not `10` | `Error` |
-| Text not 22 characters | `RangeError` |
-| Text version nibble not 15 | `RangeError` |
-| Character outside the alphabet | `Error` |
-| Block value above 2^64 − 1 | `RangeError` |
+| Buffer not 16 bytes | `ZUIDError.wrongByteCount` |
+| Buffer version not 7 or variant not `10` | `ZUIDError.notUUIDv7` |
+| Text not 22 characters | `ZUIDError.wrongTextLength` |
+| Text version nibble not 15 | `ZUIDError.textVersionNot15` |
+| Character outside the alphabet (block decode) | `OPB63_64Error.invalidCharacter` |
+| Block value above 2^64 − 1 | `OPB63_64Error.exceeds64Bits` |
+| Prefix length not 1–11 | `ZUIDError.timePrefixLength` |
+| Prefix character outside the alphabet | `ZUIDError.invalidCharacter` |
+| Prefix value above 2^64 − 1 | `ZUIDError.prefixExceeds64Bits` |
 
 ## 8. Worked Example
 
@@ -260,11 +265,11 @@ Binary (32 hex digits):
 Text:
 
 ```
-07YN3KPKtvi AgrjVXN7do5
+07YN3KPKtviAgrjVXN7do5
 └── hi ───┘ └── lo ───┘
 ```
 
-The hi block decodes to the binary hi with version nibble 15. `fromString(text)` returns an ID equal to the original.
+The hi block decodes to the binary hi with version nibble 15. `fromString(_:)` returns an ID equal to the original.
 
 Prefix windows for the text above:
 
@@ -274,7 +279,7 @@ Prefix windows for the text above:
 | `07YN3KP` | 1799999999921 – 1800000000162 |
 | `07YN3KPK` | 1799999999997 – 1800000000002 |
 
-`after()` with the same millisecond gives sequence 292, and its text is `07YN3KPKtvj AgrjVXN7do5`.
+`after()` with the same millisecond gives sequence 292, and its text is `07YN3KPKtvjAgrjVXN7do5`.
 
 ## 9. Use in Practice
 
@@ -286,5 +291,5 @@ Prefix windows for the text above:
 
 - RFC 9562, Universally Unique IDentifiers (UUIDv7)
 - RFC 3986, Uniform Resource Identifier: Generic Syntax (unreserved characters)
-- Implementation: `src/zuid.ts`, tests `test/zuid.ts`
-- Codec: `src/opb63_64.ts`, tests `test/opb63_64.ts`
+- Implementation: `VACore/Sources/VACore/ZUID.swift`, tests `VACore/Tests/VACoreTests/ZUIDTests.swift`
+- Codec: `VACore/Sources/VACore/OPB63_64.swift`, tests `VACore/Tests/VACoreTests/OPB63_64Tests.swift`

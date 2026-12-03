@@ -93,3 +93,69 @@ import Testing
   #expect(provider.model(id: "system") != nil)
   #expect(LLMProvider.appleFoundationModels.id == provider.id)
 }
+
+@Test func summaryPromptAsksForBriefSummaryOfText() {
+  let prompt = LLMProvider.summaryPrompt(for: "ZUIDs sort by time.")
+
+  #expect(prompt.hasPrefix("Summarize the following text in 3 simple sentences"))
+  #expect(prompt.hasSuffix("ZUIDs sort by time."))
+}
+
+/// Integration test: needs the on-device Apple model. Checks shape, not wording,
+/// since the model's output varies between runs.
+@Test(
+  .tags(.integration),
+  .enabled(
+    if: ProcessInfo.processInfo.environment["VA_INTEGRATION"] != nil,
+    "set VA_INTEGRATION=1 to run tests that use the on-device model",
+  ),
+)
+func appleProviderSummarizesText() async throws {
+  let text = """
+    A ZUID is a 22-character identifier. It sorts by creation time, and its \
+    short form lets people and agents refer to nodes by a few characters.
+    """
+
+  let summary = try await LLMProvider.appleFoundationModels.summarize(text)
+
+  let sentences = summary.filter { ".!?".contains($0) }.count
+
+  #expect(!summary.isEmpty)
+  #expect((2 ... 4).contains(sentences))
+}
+
+/// Parity with `fm`: the reference is the greedy output of
+/// `fm respond -g` on the same prompt, captured 2026-12-03 with
+/// scripts/summarize.sh. Compares word sets, not wording, since the model
+/// varies between runs.
+@Test(
+  .tags(.integration),
+  .enabled(
+    if: ProcessInfo.processInfo.environment["VA_INTEGRATION"] != nil,
+    "set VA_INTEGRATION=1 to run tests that use the on-device model",
+  ),
+)
+func appleSummaryOverlapsFMReference() async throws {
+  let text = "A ZUID is a 22-character identifier. It sorts by creation time, and its short form lets people and agents refer to nodes by a few characters."
+  let reference = "A ZUID is a unique identifier. It organizes nodes based on when they were created. A short version allows quick reference."
+
+  let summary = try await LLMProvider.appleFoundationModels.summarize(text)
+  let overlap = jaccard(wordSet(summary), wordSet(reference))
+
+  #expect(overlap >= 0.5)
+}
+
+/// Lowercased words of `text`, for overlap comparisons.
+func wordSet(_ text: String) -> Set<String> {
+  Set(
+    text.lowercased()
+      .split { !($0.isLetter || $0.isNumber || $0 == "-") }
+      .map(String.init)
+  )
+}
+
+/// Jaccard overlap of two word sets: shared words over all distinct words.
+func jaccard(_ a: Set<String>, _ b: Set<String>) -> Double {
+  let union = a.union(b).count
+  return union == 0 ? 0 : Double(a.intersection(b).count) / Double(union)
+}
