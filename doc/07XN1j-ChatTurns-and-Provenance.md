@@ -126,7 +126,7 @@ The GraphStore prototype is validated by loading the docs in `doc/` as artifact 
 
 ### Setup
 - Each doc becomes a Markdown artifact node. The zuid and slug come from its front matter, `contentRef` is its path, `contentHash` is its file hash, and `stale` starts as false.
-- Labels are `Markdown` plus the artifact label. The lemma source for artifacts is open (see below).
+- Labels are `Markdown` plus the artifact label. The lemma source for artifacts is the stored summary (see below).
 - Markdown links and References entries become authored `REFERENCES` edges.
 - This conversation is loaded as a Chat with its ChatTurns, so the ChatTurn design is tested too.
 
@@ -143,7 +143,7 @@ Hubs are not declared. Question 5 asks whether they emerge from the replayed usa
 
 ### Gaps the test is expected to expose
 - **Slug prefix (resolved).** 6 characters, because the slug is the filename. The test checks that each doc's slug equals its filename stem.
-- **Lemma source for artifacts.** Not defined. Candidates are the description, the headings, or a stored summary.
+- **Lemma source for artifacts (resolved).** The stored summary. One source, no union logic — adding the heading (or the body) to the lemma input later is a small ingester change if search proves inadequate. Trade-off: search quality depends on the model's summary, so proper nouns or exact titles may not survive it, and a term that appears only deep in a file does not match (see "Full-text search over large artifacts").
 
 ## References
 

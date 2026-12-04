@@ -1,0 +1,21 @@
+{
+  "source": "doc/07XNJx-ZUID-A-FuzzyID-for-Humans.md (body, front matter excluded)",
+  "model": "LLMProvider.appleFoundationModels",
+  "captured": "2026-12-03",
+  "lemmatizer": "Lemmatizer(lang: \"en\"), lemmatizeForSqlData, cold cache",
+  "note": "Lemmas are context-free NLTagger output. Words like 'is' map to 'be', hyphenated words split ('22-character' -> '22 character', 'double-click' -> 'double click'), and 'UUIDv7' lowercases to 'uuidv7'. The greedy summary was reproduced twice in one session but differs from the reference text in VACore/Tests/VACoreTests/MarkdownIngesterTests.swift, so greedy output is not stable across model versions.",
+  "cases": [
+    {
+      "id": "greedy",
+      "sampling": "greedy",
+      "summary": "ZUID is a 22-character identifier designed for humans, offering brevity, uniqueness, and clear time ordering. It uses a modified encoding of UUIDv7 to create short, memorable strings with two parts: a timestamp and a signature. The format supports mnemonics, double-click usability, and clear grouping for agents and users alike.",
+      "lemmas": " zuid be a 22 character identifier design for human offer brevity uniqueness and clear time order it use a modify encode of uuidv7 to create short memorable string with two part a timestamp and a signature the format support mnemonic double click usability and clear group for agent and user alike "
+    },
+    {
+      "id": "sampled",
+      "sampling": "sampled",
+      "summary": "ZUID is a 22-character identifier designed for humans and agents, offering brevity, uniqueness, and clear time sorting. It uses a modified encoding of UUIDv7 to create short, memorable strings with two parts: a timestamp and a signature. The format supports mnemonics, double-click usability, and meaningful grouping while avoiding the clutter of longer IDs.",
+      "lemmas": " zuid be a 22 character identifier design for human and agent offer brevity uniqueness and clear time sort it use a modify encode of uuidv7 to create short memorable string with two part a timestamp and a signature the format support mnemonic double click usability and meaningful group while avoid the clutter of long id "
+    }
+  ]
+}

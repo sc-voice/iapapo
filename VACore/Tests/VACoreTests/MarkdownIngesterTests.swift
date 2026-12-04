@@ -66,16 +66,20 @@ private actor StubSummarizer: Summarizer {
   let path = try writeFixture()
   defer { removeFixture(path) }
 
+  var lemmatizer = Lemmatizer(lang: "en")
+  let expectedLemmas = lemmatizer.lemmatizeForSqlData("stub summary")
   let node = try await MarkdownIngester().ingest(
     path,
     summarizer: StubSummarizer(),
+    lemmatizer: &lemmatizer,
   )
 
   #expect(node.zuid == fixtureZuid())
   #expect(node.slug == "07XN1j-Fixture-Doc")
   #expect(node.labels == ["Markdown", "Artifact"])
-  // Lemmas are stubbed: the lemmatizer is not built, so search cannot match.
-  #expect(node.lemmas == "")
+  // Lemmas come from the summary, not the body.
+  #expect(node.lemmas == expectedLemmas)
+  #expect(!node.lemmas.contains("fixture"))
   #expect(node.data["contentRef"] == .string(path))
   #expect(node.data["stale"] == .bool(false))
   #expect(node.data["name"] == .string("Fixture Title"))
@@ -95,7 +99,12 @@ private actor StubSummarizer: Summarizer {
   defer { removeFixture(path) }
   let stub = StubSummarizer()
 
-  _ = try await MarkdownIngester().ingest(path, summarizer: stub)
+  var lemmatizer = Lemmatizer(lang: "en")
+  _ = try await MarkdownIngester().ingest(
+    path,
+    summarizer: stub,
+    lemmatizer: &lemmatizer,
+  )
 
   let input = await stub.input
   #expect(input?.contains("# Fixture Title") == true)
@@ -114,8 +123,17 @@ private actor StubSummarizer: Summarizer {
   defer { removeFixture(path1); removeFixture(path2) }
 
   let stub = StubSummarizer()
-  let node1 = try await MarkdownIngester().ingest(path1, summarizer: stub)
-  let node2 = try await MarkdownIngester().ingest(path2, summarizer: stub)
+  var lemmatizer = Lemmatizer(lang: "en")
+  let node1 = try await MarkdownIngester().ingest(
+    path1,
+    summarizer: stub,
+    lemmatizer: &lemmatizer,
+  )
+  let node2 = try await MarkdownIngester().ingest(
+    path2,
+    summarizer: stub,
+    lemmatizer: &lemmatizer,
+  )
 
   #expect(node1.data["contentHash"] != node2.data["contentHash"])
 }
@@ -124,9 +142,11 @@ private actor StubSummarizer: Summarizer {
   let path = try writeFixture(body: "No heading here.\n")
   defer { removeFixture(path) }
 
+  var lemmatizer = Lemmatizer(lang: "en")
   let node = try await MarkdownIngester().ingest(
     path,
     summarizer: StubSummarizer(),
+    lemmatizer: &lemmatizer,
   )
 
   #expect(node.data["name"] == .string("Fixture Doc"))
@@ -140,7 +160,12 @@ private actor StubSummarizer: Summarizer {
   defer { removeFixture(path) }
 
   await #expect(throws: MarkdownIngesterError.missingFrontMatter) {
-    try await MarkdownIngester().ingest(path, summarizer: StubSummarizer())
+    var lemmatizer = Lemmatizer(lang: "en")
+    try await MarkdownIngester().ingest(
+      path,
+      summarizer: StubSummarizer(),
+      lemmatizer: &lemmatizer,
+    )
   }
 }
 
@@ -151,7 +176,12 @@ private actor StubSummarizer: Summarizer {
   await #expect(
     throws: MarkdownIngesterError.malformedFrontMatter("slug not a pair"),
   ) {
-    try await MarkdownIngester().ingest(path, summarizer: StubSummarizer())
+    var lemmatizer = Lemmatizer(lang: "en")
+    try await MarkdownIngester().ingest(
+      path,
+      summarizer: StubSummarizer(),
+      lemmatizer: &lemmatizer,
+    )
   }
 }
 
@@ -162,7 +192,12 @@ private actor StubSummarizer: Summarizer {
   defer { removeFixture(path) }
 
   await #expect(throws: MarkdownIngesterError.missingField("zuid")) {
-    try await MarkdownIngester().ingest(path, summarizer: StubSummarizer())
+    var lemmatizer = Lemmatizer(lang: "en")
+    try await MarkdownIngester().ingest(
+      path,
+      summarizer: StubSummarizer(),
+      lemmatizer: &lemmatizer,
+    )
   }
 }
 
@@ -173,7 +208,12 @@ private actor StubSummarizer: Summarizer {
   defer { removeFixture(path) }
 
   await #expect(throws: MarkdownIngesterError.missingField("slug")) {
-    try await MarkdownIngester().ingest(path, summarizer: StubSummarizer())
+    var lemmatizer = Lemmatizer(lang: "en")
+    try await MarkdownIngester().ingest(
+      path,
+      summarizer: StubSummarizer(),
+      lemmatizer: &lemmatizer,
+    )
   }
 }
 
@@ -184,7 +224,12 @@ private actor StubSummarizer: Summarizer {
   defer { removeFixture(path) }
 
   await #expect(throws: MarkdownIngesterError.invalidZUID("not-a-zuid")) {
-    try await MarkdownIngester().ingest(path, summarizer: StubSummarizer())
+    var lemmatizer = Lemmatizer(lang: "en")
+    try await MarkdownIngester().ingest(
+      path,
+      summarizer: StubSummarizer(),
+      lemmatizer: &lemmatizer,
+    )
   }
 }
 
@@ -192,9 +237,11 @@ private actor StubSummarizer: Summarizer {
   await #expect(
     throws: MarkdownIngesterError.unreadableFile("/nonexistent/doc.md"),
   ) {
+    var lemmatizer = Lemmatizer(lang: "en")
     try await MarkdownIngester().ingest(
       "/nonexistent/doc.md",
       summarizer: StubSummarizer(),
+      lemmatizer: &lemmatizer,
     )
   }
 }
@@ -225,9 +272,11 @@ func ingestsDocWithActualSummary() async throws {
     "doc/07XNJx-ZUID-A-FuzzyID-for-Humans.md",
   )
 
+  var lemmatizer = Lemmatizer(lang: "en")
   let node = try await MarkdownIngester().ingest(
     url.path,
     summarizer: LLMProvider.appleFoundationModels,
+    lemmatizer: &lemmatizer,
   )
 
   // Deterministic fields: exact values from the doc's front matter and body.
@@ -258,7 +307,7 @@ func ingestsDocWithActualSummary() async throws {
 
   // The reference text for parity testing was generated by scripts/summarize.sh
   // Scores are stable but prone to envornmental drift, so parity is pragmatically low
-  let reference = "ZUID is a 22-character identifier designed for humans and agents, offering brevity, uniqueness, and clear time sorting using a modified UUID format. It uses a base-63 encoding with two parts—a timestamp and a signature—allowing mnemonic nicknames that are easy to remember and type. The system supports meaningful grouping, audio recognition, and double-click usability while maintaining sortability and identity."
+  let reference = zuidReferenceSummary
   let overlap = jaccard(wordSet(summary), wordSet(reference))
   print("DEBUG-OVERLAP-SCORE: \(overlap)")
   if overlap < 0.4 { // low expectations but accounts for variation of expression
@@ -272,4 +321,108 @@ func ingestsDocWithActualSummary() async throws {
   #expect(!summary.contains("slug:"))
   #expect(!summary.contains("description:"))
   #expect(!summary.contains("agent_instructions:"))
+
+  // Lemmas are space-padded and non-empty; their words depend on wording,
+  // so the exact-lemma check is in lemmasOfZuidDocSummary.
+  #expect(node.lemmas.hasPrefix(" ") && node.lemmas.hasSuffix(" "))
+  #expect(node.lemmas != " ")
+}
+
+/// One mock body→summary pair. The pair applies when the body contains
+/// `needle`.
+private struct MockPair: Sendable {
+  let needle: String
+  let summary: String
+}
+
+/// A mock summarizer for lemma tests: returns the summary of the first pair
+/// whose needle the body contains. It throws on an unknown body, so a test
+/// cannot pass on the wrong input.
+private struct MockSummarizer: Summarizer {
+  let pairs: [MockPair]
+
+  func summarize(_ text: String, sampling: SamplingMode) async throws -> String {
+    guard let pair = pairs.first(where: { text.contains($0.needle) }) else {
+      throw MockSummarizerError.unknownBody
+    }
+    return pair.summary
+  }
+}
+
+private enum MockSummarizerError: Error {
+  case unknownBody
+}
+
+@Test func lemmasMatchMockSummary() async throws {
+  // "Atlas" appears only in the body, so it must not reach the lemmas.
+  let path = try writeFixture(
+    body: "# Atlas Notes\n\nAtlas met the team to discuss their work.\n",
+  )
+  defer { removeFixture(path) }
+  let summarizer = MockSummarizer(pairs: [
+    MockPair(
+      needle: "Atlas Notes",
+      summary: "Suffering cats went home. Dogs kept running.",
+    )
+  ])
+
+  var lemmatizer = Lemmatizer(lang: "en")
+  let node = try await MarkdownIngester().ingest(
+    path,
+    summarizer: summarizer,
+    lemmatizer: &lemmatizer,
+  )
+
+  #expect(node.data["summary"] == .string(
+    "Suffering cats went home. Dogs kept running."))
+  #expect(node.lemmas == " suffer cat go home dog keep run ")
+  #expect(!node.lemmas.contains("atlas"))
+}
+
+@Test func emptySummaryYieldsBlankLemmas() async throws {
+  let path = try writeFixture(body: "# Empty Note\n\nNothing to summarize.\n")
+  defer { removeFixture(path) }
+  let summarizer = MockSummarizer(pairs: [
+    MockPair(needle: "Empty Note", summary: "")
+  ])
+
+  var lemmatizer = Lemmatizer(lang: "en")
+  let node = try await MarkdownIngester().ingest(
+    path,
+    summarizer: summarizer,
+    lemmatizer: &lemmatizer,
+  )
+
+  #expect(node.lemmas == " ")
+}
+
+
+/// Reference summary of the ZUID doc. The integration test compares a live
+/// summary against it; `lemmasOfZuidDocSummary` uses it as a canned summary.
+private let zuidReferenceSummary = "ZUID is a 22-character identifier designed for humans and agents, offering brevity, uniqueness, and clear time sorting using a modified UUID format. It uses a base-63 encoding with two parts—a timestamp and a signature—allowing mnemonic nicknames that are easy to remember and type. The system supports meaningful grouping, audio recognition, and double-click usability while maintaining sortability and identity."
+
+@Test func lemmasOfZuidDocSummary() async throws {
+  let repo = URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent()
+  let url = repo.appendingPathComponent(
+    "doc/07XNJx-ZUID-A-FuzzyID-for-Humans.md",
+  )
+  // The body contains "ZUID", so the mock returns the reference summary.
+  let summarizer = MockSummarizer(pairs: [
+    MockPair(needle: "ZUID", summary: zuidReferenceSummary)
+  ])
+
+  var lemmatizer = Lemmatizer(lang: "en")
+  let node = try await MarkdownIngester().ingest(
+    url.path,
+    summarizer: summarizer,
+    lemmatizer: &lemmatizer,
+  )
+
+  #expect(node.data["summary"] == .string(zuidReferenceSummary))
+  #expect(node.lemmas.contains(" zuid "))
+  #expect(node.lemmas.contains(" identifier "))
+  // The slug is front matter, not summary, so its token must be absent.
+  #expect(!node.lemmas.contains("07xnjx"))
 }

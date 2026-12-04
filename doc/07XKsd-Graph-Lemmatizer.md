@@ -21,7 +21,7 @@ Exact forms live in `data` (the user sees the exact word); the lemmatized form l
 
 ## The process
 
-1. **Input** — exact-form text: the node's `name`, or any text the caller wants searchable.
+1. **Input** — exact-form text: the node's `name`, or any text the caller wants searchable. For Markdown artifact nodes, the input is the summary the model generated from the body (`MarkdownIngester`), so `lemmas` is built from the summary, not the front matter or the full body.
 2. **Clean** — NFC-normalize (so composed and decomposed accents yield the same tokens); lowercase; replace anything that is not a Unicode letter, digit, or space with a space; collapse whitespace to single spaces; trim. Diacritics are preserved (ä, ö, ü, ā, ī, ṅ).
 3. **Normalize** (language-specific) — e.g. German `ae`→`ä`, `oe`→`ö`, `ue`→`ü`. Not yet ported: VACore has no language-specific normalization.
 4. **Tokenize** — split the cleaned text on spaces; word-by-word, no sentence context.

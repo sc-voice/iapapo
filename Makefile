@@ -56,7 +56,7 @@ help:
 	@echo "  make wake-export  Export a wake-word run, then verify it (RUN=<run id> HOLDOUT=<take folder>... [ARCHIVE=1])"
 	@echo "  make match        Core ML vs PyTorch match on a wake-word run (RUN=<run folder> TAKE=<take folder>)"
 	@echo "  make report-loc   Print lines of tracked code by area and language"
-	@echo "  make test-all    Run VACore, VA app and wake-word matcher tests"
+	@echo "  make test-all    Run VACore and VA app tests (wake-word: make test-wakeword)"
 	@echo "  make test-app     Run VA app tests"
 	@echo "  make test-core    Run VACore tests (skips on-device model tests)"
 	@echo "  make test-integration Run VACore tests with on-device model tests enabled"
@@ -85,7 +85,7 @@ match:
 report-loc:
 	scripts/report-loc.sh
 
-test-all: test-core test-app test-wakeword
+test-all: test-core test-app
 
 test-app:
 	xcodebuild -project VA/VA.xcodeproj -scheme VA -destination '$(SIMULATOR)' test

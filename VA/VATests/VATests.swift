@@ -7,13 +7,13 @@
 
 import Testing
 import VACore
-@testable import VA
+@testable import IaPapo
 
 /// Checks the icon bar's targets, which come from the transition table.
 struct AgentViewTests {
 
-    @Test func inactiveOffersListening() {
-        #expect(AgentView.permittedNext(from: .inactive, micAvailable: true) == [.listening])
+    @Test func inactiveOffersIdleAndListening() {
+        #expect(AgentView.permittedNext(from: .inactive, micAvailable: true) == [.idle, .listening])
     }
 
     @Test func listeningOffersSpeakingIdleAndInactive() {

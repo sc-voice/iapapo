@@ -9,4 +9,4 @@ public let marketingVersion = "26.12"
 
 /// Build version (YY.MM.patch). `scripts/bump-version.sh` sets it on every
 /// Xcode build.
-public let buildVersion = "26.12.202"
+public let buildVersion = "26.12.213"
