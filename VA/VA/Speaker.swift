@@ -14,7 +14,8 @@ final class Speaker {
   private let log: EventLog
   private let settings: any AppSettings
   /// Fallback voice when Settings has none: the Siri en-US female voice, or the
-  /// highest-quality installed en-US voice as `scv-app` picks by quality.
+  /// highest-quality installed en-US voice as `scv-app` picks by quality
+  /// (https://github.com/sc-voice/scv-app).
   private static let defaultVoice: AVSpeechSynthesisVoice? =
     AVSpeechSynthesisVoice(
       identifier: "com.apple.ttsbundle.siri_female_en-US_compact",

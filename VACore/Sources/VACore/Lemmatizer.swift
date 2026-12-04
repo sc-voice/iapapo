@@ -18,7 +18,7 @@ import NaturalLanguage
 /// cache is what makes repeat lemmatization cheap, and a new instance starts
 /// cold. Call `saveCache()` after a batch to persist new entries.
 ///
-/// See `doc/07XKsd-Graph-Lemmatizer.md`.
+/// See `doc/07XKsd-Graph-Search-with-Lemmas.md`.
 public struct Lemmatizer: Sendable {
   private let lang: String
   private let nlLanguage: NLLanguage?

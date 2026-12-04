@@ -10,6 +10,8 @@ import Foundation
 ///   the sentinel endpoint and never set by the application.
 /// - `slug` — a stable, human-readable handle derived from the ZUID prefix
 ///   and a title. Display and reference only — never identity.
+/// - `summary` — a short, human-readable summary of the node. Stored in its
+///   own column; the store does not interpret it.
 /// - `lemmas` — the space-padded lemma stream the search matches against.
 ///   Derived data, written by the caller; the store never lemmatizes.
 /// - `data` — a JSON-compatible map for everything else (e.g. `name`,
@@ -18,6 +20,7 @@ public struct Node: Codable, Equatable, Sendable {
   public let zuid: ZUID
   public let labels: Set<String>
   public let slug: String
+  public let summary: String
   public let lemmas: String
   public let data: [String: JSONValue]
 
@@ -25,12 +28,14 @@ public struct Node: Codable, Equatable, Sendable {
     zuid: ZUID,
     labels: Set<String>,
     slug: String,
+    summary: String,
     lemmas: String,
     data: [String: JSONValue],
   ) {
     self.zuid = zuid
     self.labels = labels
     self.slug = slug
+    self.summary = summary
     self.lemmas = lemmas
     self.data = data
   }

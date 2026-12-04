@@ -1,6 +1,7 @@
 #!/bin/sh
 # Runs before Compile Sources on every Xcode build. Sets marketingVersion (YY.MM) and
 # buildVersion (YY.MM.patch) in VA/Version.swift, using the scv-app scheme:
+# (https://github.com/sc-voice/scv-app)
 # the month is the month two weeks from now; patch resets to 0 when YY.MM changes,
 # and otherwise increments by one.
 set -eu

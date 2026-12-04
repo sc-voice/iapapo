@@ -26,8 +26,9 @@ The fundamental unit of the graph.
 
 - **zuid**: `ZUID` (The immutable, globally unique identifier. Inherently contains the creation timestamp).
 - **labels**: `Set<String>` (The roles the node plays, e.g., `[:Person, :Contact]`).
-- **slug**: `String` (A stable, human-readable handle derived from the ZUID prefix and a title; the prefix is extended at creation until the slug is unique within the graph DB; the initial prefix is 6 characters, extended by one per collision). A slug is also an artifact's filename, so the file system is a searchable index of the graph.
-- **lemmas**: `String` (The space-padded lemma stream that node search matches against. Derived data, written by the caller; see [Graph Lemmatizer](07XKsd-Graph-Lemmatizer.md)).
+- **slug**: `String` (A stable, human-readable handle derived from the ZUID prefix and a title; the prefix is extended at creation until the slug is unique within the graph DB; the initial prefix is 6 characters, extended by one per collision). A slug may also serve as an artifact's filename or URL path; nothing requires it.
+- **summary**: `String` (A short, human-readable summary of the node. Stored in its own column; the store does not interpret it).
+- **lemmas**: `String` (The space-padded lemma stream that node search matches against. Derived data, written by the caller; see [Graph Search with Lemmas](07XKsd-Graph-Search-with-Lemmas.md)).
 - **data**: `[String: Any]` (A JSON-compatible map for all other attributes, including `name` and temporal attributes like `updated_at`).
 
 The same shape, restated as a table (draft — open items marked in Open questions below):
@@ -37,7 +38,8 @@ The same shape, restated as a table (draft — open items marked in Open questio
 | `zuid` | Identity | Immutable, globally unique, self-ordering (chronological). The only thing that identifies a node. Never changes. |
 | `labels` | Roles | Set of strings (e.g. `Person`, `Contact`). Case-sensitive, PascalCase by convention. Zero or more per node, shared across nodes, never unique. `Unknown` reserved for the sentinel endpoint — never set by the application. |
 | `slug` | Handle | Stable, human-readable handle derived from the ZUID prefix and a title; the prefix is extended at creation until the slug is unique within the graph DB (initial prefix: 6 characters, extended by one per collision). Fixed at creation — never changes. Display and reference only — never identity. Indexed for lookup-by-handle (e.g. resolving a slug). Uniqueness is not a model invariant. |
-| `lemmas` | Search stream | Derived, caller-written lemma stream. Specification: [Graph Lemmatizer](07XKsd-Graph-Lemmatizer.md). |
+| `summary` | Summary | Short, human-readable summary of the node. Stored in its own column. Caller-written; the store does not interpret it. |
+| `lemmas` | Search stream | Derived, caller-written lemma stream. Specification: [Graph Search with Lemmas](07XKsd-Graph-Search-with-Lemmas.md). |
 | `data` | Payload | JSON-compatible map for everything else. Convention: `name` (exact, user-visible), `updated_at`. Everything else lands here, untyped. |
 
 Membership in a group is an edge from a member node to the group node: zero or more per node. A group is just a node carrying a label — there is no group property on Node. Edge types carry the semantic role of the connection — a membership edge may be typed e.g. `main_project`.
@@ -146,6 +148,7 @@ Effective for ad hoc graph queries on a smallish database of personal info: the 
 CREATE TABLE nodes (
   zuid TEXT PRIMARY KEY,
   slug TEXT NOT NULL,
+  summary TEXT NOT NULL,
   lemmas TEXT NOT NULL,   -- Space-padded lemmatized tokens for search
   data TEXT NOT NULL     -- JSON: exact name and the rest
 );
@@ -180,12 +183,12 @@ CREATE INDEX idx_edges_type ON edges(type);
 
 ### Search — architecture
 
-Node search matches a query against each node's `lemmas` column and ranks the results. The store holds and matches the column; the app computes it. The full specification (pipeline, caching, scoring, and known limits) is in [Graph Lemmatizer](07XKsd-Graph-Lemmatizer.md) and is not repeated here.
+Node search matches a query against each node's `lemmas` column and ranks the results. The store holds and matches the column; the app computes it. The full specification (pipeline, caching, scoring, and known limits) is in [Graph Search with Lemmas](07XKsd-Graph-Search-with-Lemmas.md) and is not repeated here.
 
 - The store never lemmatizes. Exact forms stay in `data`; `lemmas` is search-only.
 - Edge-traversal search (e.g. "nodes connected to a USAF node by a `veteran` edge") is a composition of `findNodes`, `edges(from:type:direction:)`, and `getNode`, not part of `fullTextSearch`.
 - Full-text indexes, label-match search, and richer ranking are deferred until a use case appears.
-- **Scoring (decided).** One point per distinct query lemma matched. No normalization. Ties are broken by incoming-edge count, so hubs rank higher. This supersedes the normalization suggestion in the lemmatizer doc, which needs the same update.
+- Scoring and ranking are open questions, held in the lemmatizer doc — not decided here. See [Graph Search with Lemmas](07XKsd-Graph-Search-with-Lemmas.md).
 
 ### Open questions
 

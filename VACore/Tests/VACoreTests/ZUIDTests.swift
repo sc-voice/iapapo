@@ -139,6 +139,33 @@ private func withVersionNibble(_ hi: UInt64, _ nibble: UInt64) -> UInt64 {
 
 // MARK: - Ordering
 
+@Test func zuidDefaultCreateIsStrictlyIncreasing() {
+  let zs = (0 ..< 5000).map { _ in ZUID.create() }
+  for i in 1 ..< zs.count {
+    #expect(zs[i] > zs[i - 1])
+  }
+}
+
+@Test func zuidDefaultCreateIsUniqueAndIncreasingPerTaskUnderConcurrency() async {
+  let chunks = await withTaskGroup(of: [ZUID].self) { group in
+    for _ in 0 ..< 8 {
+      group.addTask { (0 ..< 1000).map { _ in ZUID() } }
+    }
+    var out: [[ZUID]] = []
+    for await chunk in group {
+      out.append(chunk)
+    }
+    return out
+  }
+  for chunk in chunks {
+    for i in 1 ..< chunk.count {
+      #expect(chunk[i] > chunk[i - 1])
+    }
+  }
+  let all = chunks.flatMap { $0 }
+  #expect(Set(all).count == all.count)
+}
+
 @Test func zuidSortingByTextEqualsSortingByBinary() {
   let zs = (0 ..< 2000).map { _ in ZUID.create() }
   let byBinary = zs.sorted().map(\.description)

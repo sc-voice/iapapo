@@ -162,10 +162,13 @@ The buffer is a valid UUIDv7. The constructor rejects any buffer that is not 16 
 
 ### 2.1 Creation
 
-`ZUID.create(millis:sequence:signature:)`
+Use `ZUID()` (`new ZUID()` in TypeScript) for a new ID. It takes its time, sequence and signature from the shared monotonic generator (see §6).
 
-- `millis` defaults to the current time (`nowMillis()`). It is precondition-checked to fit 48 bits.
-- `sequence` defaults to 12 random bits. A supplied value is precondition-checked to fit 12 bits (0–4095); it is not masked.
+`ZUID.create(millis:sequence:signature:)` is for special cases only, such as pinning a time, sequence or signature in tests and fixtures.
+
+- With no `millis` or `sequence`, `create()` is the same as `ZUID()`.
+- `millis` defaults to the current time (`nowMillis()`) when only `sequence` is given. It is precondition-checked to fit 48 bits.
+- `sequence` defaults to 12 random bits when `millis` or `sequence` is given. A supplied value is precondition-checked to fit 12 bits (0–4095); it is not masked.
 - `signature` defaults to 62 random bits. A supplied value is masked to its low 62 bits, so bits 62 and 63 are dropped.
 
 `ZUID.forSignature(_ signature:)` is `create(millis: nowMillis(), signature: signature)`.
@@ -239,12 +242,13 @@ OPB63_64 encodes an unsigned 64-bit value as a fixed-width, order-preserving bas
 ## 6. Ordering and Uniqueness
 
 - **Time order.** IDs sort first by their 48-bit millisecond timestamp.
-- **No monotonic guarantee from `create()`.** Two IDs created in the same millisecond with default arguments have random sequences, so their order is arbitrary.
+- **Monotonic default.** `ZUID()` (and `create()` with no arguments) draws from a shared generator that follows the counter method of RFC 9562 §6.2. Within a process, IDs created with no arguments strictly increase, even within one millisecond. The sequence is a counter, not random; if the clock goes backward, the generator keeps the last time.
+- **No monotonic guarantee from explicit fields.** `create(millis:sequence:)` uses the given values exactly, so IDs created that way in the same millisecond can sort in any order.
 - **Strictly increasing chains.** `after(msSys:)`, defaulting to the current time (`nowMillis()`), returns an ID that compares strictly greater than the receiver and keeps its signature:
   - if `msSys` is later than the receiver's time, the result has time `msSys` and sequence 0;
   - otherwise, if the receiver's sequence is below 4095, the result has the same time and sequence + 1;
   - otherwise the result has time + 1 ms and sequence 0.
-- **Collisions.** Two IDs are equal only if time, sequence and signature all match. With default arguments, the 74 random bits (12 sequence, 62 signature) per millisecond make collisions unlikely, but they are not excluded. Callers that need uniqueness must supply signatures or use `after()`.
+- **Collisions.** Two IDs are equal only if time, sequence and signature all match. With default arguments, the sequence is a counter, so only the 62 signature bits are random; collisions are unlikely but not excluded. Callers that need uniqueness must supply signatures or use `after()`.
 
 ## 7. Errors
 

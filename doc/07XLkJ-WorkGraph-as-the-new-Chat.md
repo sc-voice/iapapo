@@ -17,7 +17,7 @@ zuid: 07XLkJHeUEr9isyRv50W31
 
 A chat is linear. That was useful for the first generation of agent interfaces, but knowledge is better managed as a graph. The WorkGraph is the proposed replacement: the working artifact that grows over an interaction, with its own zid space. The chat transcript becomes one projection of it, not the store.
 
-This doc records the framing and its consequences. The graph model is in [07XHfd](07XHfd-Application-Graph-Model.md). The native view is in [07XLe2](07XLe2-A2UI-for-Graph-Models.md). Search rules are in [07XKsd](07XKsd-Graph-Lemmatizer.md).
+This doc records the framing and its consequences. The graph model is in [07XHfd](07XHfd-Application-Graph-Model.md). The native view is in [07XLe2](07XLe2-A2UI-for-Graph-Models.md). Search rules are in [07XKsd](07XKsd-Graph-Search-with-Lemmas.md).
 
 ## Why a graph instead of a chat
 
@@ -67,5 +67,5 @@ Principles that follow from the design:
 
 - [Application Graph Model](07XHfd-Application-Graph-Model.md)
 - [A2UI for Graph Models](07XLe2-A2UI-for-Graph-Models.md)
-- [Graph Lemmatizer](07XKsd-Graph-Lemmatizer.md)
+- [Graph Search with Lemmas](07XKsd-Graph-Search-with-Lemmas.md)
 - `ZidSpace`: `nx-scv/pkg/nameforma/src/zid-space.ts`

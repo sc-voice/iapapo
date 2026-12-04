@@ -21,8 +21,8 @@ Conclusion so far: build a native `WorkGraphView` first, since the app is native
 
 ## Context
 
-- The app's own UI shows lists, sheets, outlines, and forms. It doesn't render node-edge structure, and it doesn't render the `data` payload as key-value fields. Two codebases are in play: VA, in this repo, and scv-app, a separate repo at `/Users/visakha/dev/scv-app`. Outline rendering (`OutlineGroup`) is verified in scv-app, not in this repo.
-- The graph model ([07XHfd](07XHfd-Application-Graph-Model.md)) defines nodes, edges, endpoint states, and a `GraphStore` API. Search is caller-side lemmatized ([07XKsd](07XKsd-Graph-Lemmatizer.md)).
+- The app's own UI shows lists, sheets, outlines, and forms. It doesn't render node-edge structure, and it doesn't render the `data` payload as key-value fields. Two codebases are in play: VA, in this repo, and [scv-app](https://github.com/sc-voice/scv-app), a separate repo. Outline rendering (`OutlineGroup`) is verified in [scv-app](https://github.com/sc-voice/scv-app), not in this repo.
+- The graph model ([07XHfd](07XHfd-Application-Graph-Model.md)) defines nodes, edges, endpoint states, and a `GraphStore` API. Search is caller-side lemmatized ([07XKsd](07XKsd-Graph-Search-with-Lemmas.md)).
 - Undo is scoped to the loaded workgraph, and deletes return before-images.
 
 ## What A2UI gives us (from the lab copy)
@@ -108,7 +108,7 @@ Deferred until the agent must propose graph views. `GraphCanvas` is a sketch, no
 
 - [A2UI for the app](07XLcv-A2UI-Google-Agentic-UI.md)
 - [Application Graph Model](07XHfd-Application-Graph-Model.md)
-- [Graph Lemmatizer](07XKsd-Graph-Lemmatizer.md)
+- [Graph Search with Lemmas](07XKsd-Graph-Search-with-Lemmas.md)
 - [WorkGraph as the new Chat](07XLkJ-WorkGraph-as-the-new-Chat.md)
 - Lab copy: `lab/A2UI` (google/A2UI repository)
 - Specification v1.0: https://a2ui.org/specification/v1.0-a2ui
@@ -180,7 +180,7 @@ The JSON form of the record is the contract between the view model and the archi
 - **Fallback trigger.** How the app knows the summaryProvider lacks direct knowledge of the prompt. Options: the summarizer flags it in its output, or the app always waits for the reply before summarizing. If the fallback runs, the summary depends on the reply, so its state follows the reply's.
 - **Save timing.** A turn may be saved before its summary exists. Decide whether the save waits for the summary, or saves without one and re-lemmatizes when the summary arrives.
 - **Slug rules.** Decide diacritic handling, the truncation length, and the empty-prompt fallback.
-- **Slug prefix (decided).** 6 characters, because the slug is the filename. Slug generation lives in the archiver.
+- **Slug prefix (decided).** 6 characters: the initial prefix, extended by one per collision. Slug generation lives in the archiver.
 - **Chat node.** Not yet defined beyond its two provider ids, which it holds. Define its label, its other fields, and its ZUID. The membership edge targets it.
 - **Search test set.** Lemma quality depends on the lemmatizer. Build a test set for the languages the chat uses.
 

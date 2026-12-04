@@ -77,6 +77,7 @@ private actor StubSummarizer: Summarizer {
   #expect(node.zuid == fixtureZuid())
   #expect(node.slug == "07XN1j-Fixture-Doc")
   #expect(node.labels == ["Markdown", "Artifact"])
+  #expect(node.summary == "stub summary")
   // Lemmas come from the summary, not the body.
   #expect(node.lemmas == expectedLemmas)
   #expect(!node.lemmas.contains("fixture"))

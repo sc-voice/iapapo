@@ -142,12 +142,12 @@ The store must answer these. Nothing is read off the docs by hand.
 Hubs are not declared. Question 5 asks whether they emerge from the replayed usage.
 
 ### Gaps the test is expected to expose
-- **Slug prefix (resolved).** 6 characters, because the slug is the filename. The test checks that each doc's slug equals its filename stem.
+- **Slug prefix (resolved).** 6 characters: the initial prefix, extended by one per collision.
 - **Lemma source for artifacts (resolved).** The stored summary. One source, no union logic — adding the heading (or the body) to the lemma input later is a small ingester change if search proves inadequate. Trade-off: search quality depends on the model's summary, so proper nouns or exact titles may not survive it, and a term that appears only deep in a file does not match (see "Full-text search over large artifacts").
 
 ## References
 
 - [A2UI for Graph Models](07XLe2-A2UI-for-Graph-Models.md), ChatTurn section
 - [Application Graph Model](07XHfd-Application-Graph-Model.md)
-- [Graph Lemmatizer](07XKsd-Graph-Lemmatizer.md)
+- [Graph Search with Lemmas](07XKsd-Graph-Search-with-Lemmas.md)
 - [WorkGraph as the new Chat](07XLkJ-WorkGraph-as-the-new-Chat.md)

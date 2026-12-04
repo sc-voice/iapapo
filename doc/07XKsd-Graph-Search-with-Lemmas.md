@@ -3,7 +3,7 @@ agent_instructions: "Follow high-stakes readback/hearback communication protocol
 author: "(none)"
 collection: world
 description: "(none)"
-slug: "07XKsd-Graph-Lemmatizer"
+slug: "07XKsd-Graph-Search-with-Lemmas"
 status: "draft"
 tags: "(none)"
 type: "nameforma.md"
@@ -11,9 +11,48 @@ updated: 2026-12-03
 zuid: 07XKsd9f4D4BGBjhguTbfQ
 ---
 
-# Graph Lemmatizer
+# Graph Search with Lemmas
 
 ## Overview
+
+Although embedded encoding is the contemporary basis for semantic search, 
+GraphStore relies on lemmatization as a cheap approximation to embedded encoding.
+Natural languages tend to use inflections to refine the meaning of a core word.
+For example "suffering" is an inflection of "suffer".
+For languages based on Latin, we can use the core word (i.e., "lemma") as a crude
+approximation for embedded encoding as basis for search. Indeed, the lemma itself is the "code" for all of its inflections.
+
+For iOS applications, 
+Apple's Natural Language framework provides lemmatization for many languages including English. 
+With the Natural Language framework, we can lemmatize a word or a complete document using a Swift call.
+We can also lemmatize search strings and search documents for a match with the lemmatized document.
+Lemmatization is quite practical for searching personal databases and the Natural Language framework already gives us what we need to support that search.
+
+Lemmatizing entire documents is, however, somewhat excessive. It doubles the storage and is still exhaustive for searching a knowledge base. 
+A simpler solution is to lemmatize a summary of each document.
+Lemmatizing summaries shrinks storage requirements and speeds up the actual search and gives us a cheap alternative to Full Text Search (FTS).
+In addition, using summaries allows us to annotate nodes in a knowledge graph with summaries that can assist with agentic graph traversal.
+Lemmatization therefore provides a hybrid optimization for agentic semantic search:
+
+1. Generate knowledge subgraph using lemmatized node search
+2. Generate a summary subgraph by extending the lemma subgraph using links and node summaries. 
+3. Load selected candidate artifacts for deeper analysis
+4. Generate agentic summary for original search request
+
+### Searching and Ranking
+
+Lemmatized search provides a way to match summaries. What is interim, what is open, and what is deferred — none of it is decided:
+
+- **Matching (interim):** each query lemma is matched against the `lemmas` column (`WHERE lemmas LIKE '% lemma %'`).
+- **Ranking (open):** our strategy for sorting and ranking matches is not decided and will evolve according to need.
+  - Interim: one point per matched query lemma; sort by score descending.
+  - Interim suggestion: one point per *distinct* query lemma matched; no normalization; ties broken by incoming-edge count (hubs rank higher); a repeated query word counts once.
+  - Deferred: label-match filtering, richer ranking, FTS — until a use case appears.
+
+Open questions: distinct vs. raw lemma matches; tie-breaking; whether ranking lives in the store, the app, or both.
+
+
+## Storage Design
 
 The graph lemmatizer turns a node's exact-form text into the `lemmas` column — a space-padded, lowercase, lemmatized token stream used for searching graph nodes. It is the search mechanism for the graph model, and it is deliberately **caller-side**: the store persists and matches the column, but never lemmatizes. The caller — the app — writes it at creation and re-writes it at update, so the column is kept in sync with the node's content.
 
@@ -32,7 +71,7 @@ Exact forms live in `data` (the user sees the exact word); the lemmatized form l
 ## Caching
 
 - The cache is a word→lemma mapping, persisted as JSONL (one `{"word":"lemma"}` per line) per language.
-- Identity mappings (word == lemma) are skipped in the saved cache — `NLTagger` returns them automatically, so they add no value. About 48% of English lemmas are identities; skipping them shrinks the cache ~80% and speeds up the build (scv-app evidence: 20,922 → 3,351 entries, ~7.6% faster).
+- Identity mappings (word == lemma) are skipped in the saved cache — `NLTagger` returns them automatically, so they add no value. About 48% of English lemmas are identities; skipping them shrinks the cache ~80% and speeds up the build ([scv-app](https://github.com/sc-voice/scv-app) evidence: 20,922 → 3,351 entries, ~7.6% faster).
 - Language support: VACore maps only `"en"` to `NLLanguage`. Every other code (e.g. Pali) takes the explicit identity fallback (lemma = word). The reference app also maps German, French, Italian and Russian; those are not yet ported.
 
 ## Performance
@@ -49,21 +88,21 @@ The store keeps the column; the query path is:
 
 1. Lemmatize the query with the same process.
 2. For each query lemma, match against the column: `WHERE lemmas LIKE '% lemma %'`.
-3. Score: one point per matched query lemma.
-4. Sort by score descending.
+3. (Interim) Score: one point per matched query lemma.
+4. (Interim) Sort by score descending.
 
-Space-padding is the false-match guard: a match requires the token surrounded by spaces, so `tea` does not match `teaches`. The result set is a list of nodes ordered by score — no FTS, no ranking beyond the simple weighted match, by design.
+Space-padding is the false-match guard: a match requires the token surrounded by spaces, so `tea` does not match `teaches`. The result set is a list of nodes ordered by score — ranking is open; see Searching and Ranking above.
 
 ## Honest limits
 
-- **LIKE is a full scan** — no index helps a leading-wildcard LIKE. Proven at 140k-segment scale in scv-app; the graph's scale is smaller. A label-match path, FTS, or richer ranking is deliberately deferred until a use case appears.
+- **LIKE is a full scan** — no index helps a leading-wildcard LIKE. Proven at 140k-segment scale in [scv-app](https://github.com/sc-voice/scv-app); the graph's scale is smaller. A label-match path, FTS, or richer ranking is deliberately deferred until a use case appears.
 - **Word-by-word lemmatization is context-free** — consistent but not contextually aware.
 - **Identity fallback** (unsupported languages) means search works without lemmatization — silently less accurate.
 - **The column is derived data** — it must be kept in sync with the node's content. If the caller forgets to update it, search silently misses. The store does not check.
 
 ## Known issues & improvements
 
-Originally from reading the reference implementation (scv-app `Lemmatizer`), 2026-11-30. Status below is for the VACore port, checked against `VACore/Sources/VACore/Lemmatizer.swift` on 2026-12-03.
+Originally from reading the reference implementation ([scv-app](https://github.com/sc-voice/scv-app) `Lemmatizer`), 2026-11-30. Status below is for the VACore port, checked against `VACore/Sources/VACore/Lemmatizer.swift` on 2026-12-03.
 
 ### Resolved in VACore
 
@@ -78,7 +117,6 @@ Originally from reading the reference implementation (scv-app `Lemmatizer`), 202
 
 ### Search-side improvements (open, store/query path)
 
-- **Scoring (decided, per the graph model).** One point per distinct query lemma matched. No normalization. Ties are broken by incoming-edge count, so hubs rank higher. Distinct lemmas also dedupe a repeated query word, so `"head head"` counts once.
 - **Escape LIKE wildcards** (not yet in the source) — query lemmas containing `%` or `_` act as wildcards in `LIKE`, so they match too broadly. Escape them, with an `ESCAPE` clause.
 - **Derived-data invariant** — the store persists and matches but never lemmatizes, so a caller that forgets to update `lemmas` is invisible to search. The store could validate or recompute on create/update (optional; the caller-side design is deliberate).
 
@@ -96,9 +134,10 @@ Originally from reading the reference implementation (scv-app `Lemmatizer`), 202
 
 ### Priority
 
-Done in VACore: empty-rawValue fallback, identity fallback, NFC normalization. Still open: escape `%` and `_` in query lemmas (query path), German normalization when German is ported. Scoring is already decided; implement it as stated above.
+Done in VACore: empty-rawValue fallback, identity fallback, NFC normalization. Still open: escape `%` and `_` in query lemmas (query path), German normalization when German is ported. Scoring is open — see Searching and Ranking above.
 
 ## References
 
 - The graph model: `doc/07XHfd-Application-Graph-Model.md` (lemmas column, search mechanism, schema)
-- Reference implementation: scv-app's `Lemmatizer` (NaturalLanguage framework, space-padded output, identity-skipped JSONL cache)
+- Reference implementation: [scv-app](https://github.com/sc-voice/scv-app)'s `Lemmatizer` (NaturalLanguage framework, space-padded output, identity-skipped JSONL cache)
+- Apple's Natural Language framework — `NLTagger`, used for lemmatization (iOS/macOS)

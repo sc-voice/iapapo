@@ -93,6 +93,7 @@ public struct MarkdownIngester: Sendable {
       zuid: zuid,
       labels: ["Markdown", "Artifact"],
       slug: slug,
+      summary: summary,
       lemmas: lemmas,
       data: data,
     )
