@@ -1,0 +1,115 @@
+{
+  "zuid": "07XVqtb5zQ3C7b2NTVhPx5",
+  "type": "graph.template",
+  "name": "Pancakes",
+  "slug": "07XVr0-Pancakes",
+  "root": "07XVqRcQLUcCOE_QJgB7Sw",
+  "attachEdgeType":  "recipe",
+  "nodes": [
+    {
+      "zuid": "07XVqRcQLUcCOE_QJgB7Sw",
+      "labels": ["Recipe"],
+      "name":  "Ghee Pancakes",
+      "summary": "Decadently Fluffy Ghee Pancakes"
+    },
+    {
+      "zuid": "07XVqRdZ9lDD9Ty4q9b35U",
+      "labels": ["Ingredient"],
+      "name": "Flour",
+      "quantity": "150g"
+    },
+    {
+      "zuid": "07XVqRegBW2AXFXMEm9jYb",
+      "labels": ["Ingredient"],
+      "name": "Baking powder",
+      "quantity": "1 tsp"
+    },
+    {
+      "zuid": "07XVqRfojHNBdF1IEcRHXB",
+      "labels": ["Ingredient"],
+      "name": "Cinnamon",
+      "summary": "Cinnamon (to taste)"
+    },
+    {
+      "zuid": "07XVqRgx1XSC4q4f33VNht",
+      "labels": ["Ingredient"],
+      "name": "Salt",
+      "quantity": "1g"
+    },
+    {
+      "zuid": "07XVqRi5_ImBQ9Lfua8pdU",
+      "labels": ["Ingredient"],
+      "name": "Eggwhites",
+      "summary": "4 Eggs whites whipped to soft peaks",
+      "quantity": "4"
+    },
+    {
+      "zuid": "07XVqRjE847BcJvZz1LJmn",
+      "labels": ["Ingredient"],
+      "name": "Ghee/Shortening",
+      "quantity": "30g"
+    },
+    {
+      "zuid": "07XVqRkMQKCBHqyO9FudgI",
+      "labels": ["Ingredient"],
+      "name": "Vanilla",
+      "quantity": "1 tsp"
+    },
+    {
+      "zuid": "07XVqRlUy5X9zZmXA7LYtl",
+      "labels": ["Ingredient"],
+      "name": "Milk or buttermilk",
+      "quantity": "160g"
+    }
+  ],
+  "edges": [
+    {
+      "zuid": "07XVqRnkI5RAc_FM9Mdm1e",
+      "type": "requires",
+      "fromZUID": "07XVqRcQLUcCOE_QJgB7Sw",
+      "toZUID": "07XVqRdZ9lDD9Ty4q9b35U"
+    },
+    {
+      "zuid": "07XVqRot6N1AwO4gPqy24H",
+      "type": "requires",
+      "fromZUID": "07XVqRcQLUcCOE_QJgB7Sw",
+      "toZUID": "07XVqRegBW2AXFXMEm9jYb"
+    },
+    {
+      "zuid": "07XVqRq1Oc6DHZmAuyxETO",
+      "type": "requires",
+      "fromZUID": "07XVqRcQLUcCOE_QJgB7Sw",
+      "toZUID": "07XVqRfojHNBdF1IEcRHXB"
+    },
+    {
+      "zuid": "07XVqRr9wORCz5udFSf6Hg",
+      "type": "requires",
+      "fromZUID": "07XVqRcQLUcCOE_QJgB7Sw",
+      "toZUID": "07XVqRgx1XSC4q4f33VNht"
+    },
+    {
+      "zuid": "07XVqRsIV9lCEPhgiSpgP_",
+      "type": "requires",
+      "fromZUID": "07XVqRcQLUcCOE_QJgB7Sw",
+      "toZUID": "07XVqRi5_ImBQ9Lfua8pdU"
+    },
+    {
+      "zuid": "07XVqRtRJRMD1JtnRGAhH3",
+      "type": "requires",
+      "fromZUID": "07XVqRcQLUcCOE_QJgB7Sw",
+      "toZUID": "07XVqRjE847BcJvZz1LJmn"
+    },
+    {
+      "zuid": "07XVqRuZagRBwRljxw5d27",
+      "type": "requires",
+      "fromZUID": "07XVqRcQLUcCOE_QJgB7Sw",
+      "toZUID": "07XVqRkMQKCBHqyO9FudgI"
+    },
+    {
+      "zuid": "07XVqRvhPy19U8zuy2gT_g",
+      "type": "requires",
+      "fromZUID": "07XVqRcQLUcCOE_QJgB7Sw",
+      "toZUID": "07XVqRlUy5X9zZmXA7LYtl"
+    }
+  ]
+}

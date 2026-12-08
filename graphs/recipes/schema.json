@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "07XVvz: Recipe Graph Template",
+  "zuid": "07XVvz3kwB5BqZDoxpMPKS",
+  "description": "A graph.template document: a JSON description of a recipe graph. On ingest, the app replaces every ZUID (graph, nodes, edges) with fresh ones — keeping the same topology — and remaps root and edge endpoints. ZUIDs are placeholders here and are never authoritative. The app also derives slug and name from the ZUID prefix and the title at ingestion; the template does not specify them. Known limitations (not expressible in the schema): root must resolve to a node, every edge endpoint must resolve, and node/edge ZUIDs must be unique — enforced by the app.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "root", "nodes", "edges"],
+  "properties": {
+    "type": {
+      "const": "schema.json",
+      "description": "The URL of the schema that governs this document. Relative, sibling to this template."
+    },
+    "zuid": {
+      "$ref": "#/$defs/zuid",
+      "description": "Placeholder ZUID for the graph itself. Replaced at ingestion."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional. Derived at ingestion if absent."
+    },
+    "slug": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional. Derived at ingestion from the ZUID prefix and the title."
+    },
+    "root": {
+      "$ref": "#/$defs/zuid",
+      "description": "Placeholder ZUID of the anchor node — the graph's root."
+    },
+    "attachEdgeType": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional. The type of edge this graph asks to be attached as to a larger graph."
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/node" }
+    },
+    "edges": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/edge" }
+    }
+  },
+  "$defs": {
+    "zuid": {
+      "type": "string",
+      "pattern": "^[0-9A-Za-z_]{22}$",
+      "description": "A ZUID: 128-bit UUIDv7, 22-character OPB63_64 text form (63-character alphabet, ASCII code-point order, so string comparison of equal-length encodings equals numeric comparison). Placeholder — replaced at ingestion."
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["zuid", "labels"],
+      "properties": {
+        "zuid": {
+          "$ref": "#/$defs/zuid"
+        },
+        "labels": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 },
+          "description": "Roles the node plays (e.g. Recipe, Ingredient). PascalCase by convention. Never unique."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional. Derived from the summary at ingestion if absent."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional. At least one of name/summary must be present."
+        },
+        "quantity": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "anyOf": [
+        { "required": ["name"] },
+        { "required": ["summary"] }
+      ]
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["zuid", "type", "fromZUID", "toZUID"],
+      "properties": {
+        "zuid": {
+          "$ref": "#/$defs/zuid"
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The semantic role of the connection (e.g. requires, recipe)."
+        },
+        "fromZUID": {
+          "$ref": "#/$defs/zuid"
+        },
+        "toZUID": {
+          "$ref": "#/$defs/zuid"
+        }
+      }
+    }
+  }
+}

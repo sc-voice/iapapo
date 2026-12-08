@@ -290,8 +290,13 @@ struct ContentView: View {
           )
         }
       }
+      Tab("Model", systemImage: "rectangle.stack") {
+        BackgroundWrapper(blur: tabBackgroundBlur) {
+          ModelView()
+        }
+      }
       Tab("Settings", systemImage: "gear") {
-        BackgroundWrapper(blur: 10) {
+        BackgroundWrapper(blur: tabBackgroundBlur) {
           SettingsView()
         }
       }
@@ -305,8 +310,8 @@ struct ContentView: View {
     { note in
       let raw = note
         .userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt ?? 0
-      let reason = AVAudioSession.RouteChangeReason(rawValue: raw)
-        .map { String(describing: $0) } ?? "\(raw)"
+      let routeReason = AVAudioSession.RouteChangeReason(rawValue: raw)
+      let reason: String = routeReason.map { String(describing: $0) } ?? "\(raw)"
       log.info("route change: \(reason)")
       session.refresh()
     }
@@ -352,7 +357,7 @@ struct ContentView: View {
     .onChange(of: scenePhase) { _, phase in
       // Permission can change in Settings while the app is away, so re-read on
       // return.
-      if phase == .active {
+      if phase == ScenePhase.active {
         session.refresh()
       }
     }

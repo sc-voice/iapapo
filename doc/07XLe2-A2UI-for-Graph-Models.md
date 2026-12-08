@@ -51,6 +51,68 @@ Dynamic list templates are expanded in `A2UICore`, in `swift/core/Sources/A2UICo
 | Search | `TextField` bound to a query path, plus an `@call` that calls `GraphStore.fullTextSearch` | Read-only, so `agentOnly` or `rendererOrAgent`. |
 | Delete | `Button` with an action | Needs user activation. Undo uses the before-image returned by `deleteNode`. |
 
+### List example (A2UI v1.0)
+
+An ingredients list in the v1.0 message format. The format follows [child-list-template.json](https://github.com/google/A2UI/blob/main/catalogs/basic/v1/examples/child-list-template.json) in the google/A2UI repository. The `List` expands its `children` template once per item at `/ingredients`, and each row binds `@path` to that item's fields.
+
+```json
+[
+  {
+    "version": "1.0",
+    "createSurface": {
+      "surfaceId": "ingredientView",
+      "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+      "sendDataModel": true
+    }
+  },
+  {
+    "version": "1.0",
+    "updateComponents": {
+      "surfaceId": "ingredientView",
+      "components": [
+        { "id": "root", "component": "Card", "child": "i8tColumn" },
+        { "id": "i8tColumn", "component": "Column", "children": ["i8tTitle", "i8tList"], "align": "stretch" },
+        { "id": "i8tTitle", "component": "Text", "text": "### Ingredients" },
+        { "id": "i8tList", "component": "List", "children": { "componentId": "i8tRow", "path": "/ingredients" } },
+        { "id": "i8tRow", "component": "Row", "children": ["i8tName", "i8tAmount"] },
+        { "id": "i8tName", "component": "Text", "text": { "@path": "name" } },
+        { "id": "i8tAmount", "component": "Text", "text": { "@path": "amount" } }
+      ]
+    }
+  },
+  {
+    "version": "1.0",
+    "updateDataModel": {
+      "surfaceId": "ingredientView",
+      "value": {
+        "ingredients": [
+          { "name": "Flour", "amount": "2 cups" },
+          { "name": "Eggs", "amount": "3" },
+          { "name": "Milk", "amount": "1 cup" }
+        ]
+      }
+    }
+  }
+]
+```
+
+Adding an ingredient changes only the data model, not the component tree.
+
+## Plan: A2UI tab in the iOS app
+
+Goal: show the ingredient surface in the app before any graph view or chat archive work. The first step is one A2UI tab that renders a single surface from JSON.
+
+1. **Dependency.** Add the A2UI Swift package as a remote package, pinned to tag `0.12.0+swift` at `https://github.com/google/A2UI`. The lab checkout's `Package.swift` at that tag exposes the products needed: `A2UISwiftCore`, `A2UISwiftUI`, and `BasicCatalogSwiftUI`. The package is statically linked into the app, so only used code adds to the binary, before dead-stripping.
+2. **Tab.** Add an "A2UI" tab to the `TabView` in `VA/VA/ContentView.swift`, next to Home, Developer, and Settings.
+3. **View.** Add an `A2UIView` that holds a `MessageProcessor` built with the basic catalog, feeds it the ingredient messages with `processMessages`, and renders the `recipe`-style surface through `Surface.makeWithBasicCatalogs(viewModel:)`.
+4. **Data.** The first payload is the ingredient JSON from the List example, embedded as a string constant. No network or storage yet.
+
+Open checks before building:
+- SwiftPM must accept the `+swift` build metadata in the tag. If it rejects it, pin a revision instead.
+- The Xcode project needs the package reference and product dependencies added by hand in `project.pbxproj`. The app target uses a synchronized folder, so new Swift files need no project edits.
+
+Later steps, in order: render a `ChatTurn` as an A2UI surface, then a whole chat. The `ChatTurn` section below describes the record that would feed them.
+
 ## WorkGraphView (native)
 
 `WorkGraphView` is the app's interactive view of the workgraph. It is a native SwiftUI view. It renders nodes and edges, and supports create, read, update, and delete.

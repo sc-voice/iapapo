@@ -1,5 +1,8 @@
 import SwiftUI
 
+/// Blur radius for the background behind the app's tabs.
+let tabBackgroundBlur: CGFloat = 10
+
 /// Puts the app's background image behind one tab's content. Wrap each tab's
 /// content in it, not the
 /// `TabView`, because an opaque tab screen would hide a background on the

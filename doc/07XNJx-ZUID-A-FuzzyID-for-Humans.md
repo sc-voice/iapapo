@@ -238,6 +238,7 @@ OPB63_64 encodes an unsigned 64-bit value as a fixed-width, order-preserving bas
 - **Width**: every encoding is exactly 11 characters, because 63^10 < 2^64 ≤ 63^11.
 - **Encoding**: most significant digit first. `encode(_:)` takes a `UInt64`, which is always in range; it cannot fail.
 - **Decoding**: `decode(_:)` requires exactly 11 characters, otherwise `OPB63_64Error.wrongLength`. A character outside the alphabet throws `OPB63_64Error.invalidCharacter`. A value of 2^64 or more throws `OPB63_64Error.exceeds64Bits`, so `zzzzzzzzzzz` is rejected.
+- **Why base 63** (for maintainers): the time field and its millisecond resolution come from the UUIDv7 definition. Base 63 was chosen for compactness, URL safety, and double-click selection, and the human-scale time windows follow from combining those with the UUIDv7 time field.
 
 ## 6. Ordering and Uniqueness
 
@@ -249,6 +250,7 @@ OPB63_64 encodes an unsigned 64-bit value as a fixed-width, order-preserving bas
   - otherwise, if the receiver's sequence is below 4095, the result has the same time and sequence + 1;
   - otherwise the result has time + 1 ms and sequence 0.
 - **Collisions.** Two IDs are equal only if time, sequence and signature all match. With default arguments, the sequence is a counter, so only the 62 signature bits are random; collisions are unlikely but not excluded. Callers that need uniqueness must supply signatures or use `after()`.
+- **Bulk ingestion (explicit fields).** To create many IDs for one artifact without the shared generator, use `create(millis:sequence:signature:)` and keep the `(millis, sequence)` pair locally, stepping it as `after()` does. Use the artifact's signature for every ID in the sequence. This path takes no lock, so the caller owns uniqueness and order. It is safe only if one process ingests each artifact. Because the generator does not observe these IDs, default IDs created later may sort before them within the same millisecond.
 
 ## 7. Errors
 

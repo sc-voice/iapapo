@@ -9,6 +9,10 @@
 /* Begin PBXBuildFile section */
 		5A1F0A0000000000000000B2 /* SwiftMath in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1F0A0000000000000000B3 /* SwiftMath */; };
 		5A1F0A0000000000000000C1 /* MarkdownUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1F0A0000000000000000C2 /* MarkdownUI */; };
+		5A1F0A0000000000000000D5 /* A2UISwiftCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1F0A0000000000000000D2 /* A2UISwiftCore */; };
+		5A1F0A0000000000000000D6 /* A2UISwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1F0A0000000000000000D3 /* A2UISwiftUI */; };
+		5A1F0A0000000000000000D7 /* BasicCatalogSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1F0A0000000000000000D4 /* BasicCatalogSwiftUI */; };
+		5A1F0A0000000000000000E3 /* OrderedJSON in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1F0A0000000000000000E2 /* OrderedJSON */; };
 		F29F3FDF3093B5490097F8D4 /* VACore in Frameworks */ = {isa = PBXBuildFile; productRef = F29F3FDE3093B5490097F8D4 /* VACore */; };
 /* End PBXBuildFile section */
 
@@ -61,6 +65,10 @@
 				F29F3FDF3093B5490097F8D4 /* VACore in Frameworks */,
 				5A1F0A0000000000000000B2 /* SwiftMath in Frameworks */,
 				5A1F0A0000000000000000C1 /* MarkdownUI in Frameworks */,
+				5A1F0A0000000000000000D5 /* A2UISwiftCore in Frameworks */,
+				5A1F0A0000000000000000D6 /* A2UISwiftUI in Frameworks */,
+				5A1F0A0000000000000000D7 /* BasicCatalogSwiftUI in Frameworks */,
+				5A1F0A0000000000000000E3 /* OrderedJSON in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -125,6 +133,10 @@
 				F29F3FDE3093B5490097F8D4 /* VACore */,
 				5A1F0A0000000000000000B3 /* SwiftMath */,
 				5A1F0A0000000000000000C2 /* MarkdownUI */,
+				5A1F0A0000000000000000D2 /* A2UISwiftCore */,
+				5A1F0A0000000000000000D3 /* A2UISwiftUI */,
+				5A1F0A0000000000000000D4 /* BasicCatalogSwiftUI */,
+				5A1F0A0000000000000000E2 /* OrderedJSON */,
 			);
 			productName = VA;
 			productReference = F29F3FB33093AFC50097F8D4 /* VA.app */;
@@ -212,6 +224,8 @@
 				F29F3FDD3093B5490097F8D4 /* XCLocalSwiftPackageReference "../VACore" */,
 				5A1F0A0000000000000000B4 /* XCRemoteSwiftPackageReference "SwiftMath" */,
 				5A1F0A0000000000000000C3 /* XCRemoteSwiftPackageReference "swift-markdown-ui" */,
+				5A1F0A0000000000000000D1 /* XCRemoteSwiftPackageReference "A2UI" */,
+				5A1F0A0000000000000000E1 /* XCRemoteSwiftPackageReference "swift-json-schema" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = F29F3FB43093AFC50097F8D4 /* Products */;
@@ -665,6 +679,22 @@
 				minimumVersion = 2.4.1;
 			};
 		};
+		5A1F0A0000000000000000D1 /* XCRemoteSwiftPackageReference "A2UI" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/A2UI";
+			requirement = {
+				kind = exactVersion;
+				version = "0.12.0+swift";
+			};
+		};
+		5A1F0A0000000000000000E1 /* XCRemoteSwiftPackageReference "swift-json-schema" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/ajevans99/swift-json-schema";
+			requirement = {
+				kind = upToNextMinorVersion;
+				minimumVersion = 0.13.1;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -677,6 +707,26 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 5A1F0A0000000000000000C3 /* XCRemoteSwiftPackageReference "swift-markdown-ui" */;
 			productName = MarkdownUI;
+		};
+		5A1F0A0000000000000000D2 /* A2UISwiftCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5A1F0A0000000000000000D1 /* XCRemoteSwiftPackageReference "A2UI" */;
+			productName = A2UISwiftCore;
+		};
+		5A1F0A0000000000000000D3 /* A2UISwiftUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5A1F0A0000000000000000D1 /* XCRemoteSwiftPackageReference "A2UI" */;
+			productName = A2UISwiftUI;
+		};
+		5A1F0A0000000000000000D4 /* BasicCatalogSwiftUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5A1F0A0000000000000000D1 /* XCRemoteSwiftPackageReference "A2UI" */;
+			productName = BasicCatalogSwiftUI;
+		};
+		5A1F0A0000000000000000E2 /* OrderedJSON */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5A1F0A0000000000000000E1 /* XCRemoteSwiftPackageReference "swift-json-schema" */;
+			productName = OrderedJSON;
 		};
 		F29F3FDE3093B5490097F8D4 /* VACore */ = {
 			isa = XCSwiftPackageProductDependency;

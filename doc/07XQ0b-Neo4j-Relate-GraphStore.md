@@ -87,6 +87,49 @@ Relate stays deferred until multi-hop queries outgrow SQL.
   - Relate becomes worth a prototype if multi-hop queries become the bottleneck, or if its native graph queries and fulltext outweigh the binary size and iOS fsync cost.
   - Next step, if pursued: build an adapter spike against the `GraphStore` protocol and measure binary size, iOS fsync latency, and the `=~` and `CONTAINS` search paths on real lemma data.
 
+### Trial results: passages and graph queries (2026-12-04)
+
+A second store, `lab/gs-relate/db`, was built as a sketch of the `GraphStore` node and edge model.
+
+- **Nodes:** 11 artifact nodes (`Node:Markdown:Artifact`), each with a summary, a lemma stub, and a content hash. 133 passage nodes (`Node:Passage`) from two artifacts: `07XNJx` (85 passages) and `07XHfd` (48 passages).
+- **Edges:** one `passage` edge from each artifact to each of its passages, 133 in total. Edge order is by `to_zuid`, which follows document order because passages are created top to bottom with the explicit-field path.
+- **Passage slugs:** the 5 characters of the passage `timeId()` after the 6-character prefix, then the first 4 words of the passage text, column headers for tables, or heading text for headings.
+
+Queries that ran, all in Cypher:
+- Token search on the lemma stub: `zuid` matches 41 nodes; `graph` matches 18.
+- Two-term AND: `zuid` and `graph` together match 4 passages, all from the Graph Model artifact.
+
+  ```cypher
+  MATCH (n:Node)
+  WHERE n.lemmas CONTAINS ' zuid ' AND n.lemmas CONTAINS ' graph '
+  RETURN labels(n) AS labels, n.slug
+  ORDER BY n.slug
+  ```
+
+- One-hop traversal from passage back to artifact, returning the same 4 passages with their artifact:
+
+  ```cypher
+  MATCH (a:Artifact)-[:passage]->(p:Passage)
+  WHERE p.lemmas CONTAINS ' zuid ' AND p.lemmas CONTAINS ' graph '
+  RETURN a.slug AS artifact, p.slug AS passage
+  ORDER BY artifact, passage
+  ```
+- Prefix lookup on slug: `WHERE p.slug STARTS WITH 'sx0X4'` returns one passage with its summary.
+
+What the trial showed:
+- Summary-text search and token-stub search returned different sets. A case-sensitive search for `' ZUID '` in summaries found 11 passages, while the token stub for `zuid` found more, because the stub also matches words next to punctuation.
+- Traversal is the step that tied the answer back to its source document. The artifact matched no term itself, so it appeared only through the edge.
+- The lemma stub has known gaps. It keeps inflected forms as written, so `ZUIDs` does not match `zuid`. It lowercases IDs inside the text, which can merge IDs that differ only in case. Summaries stand in for lemmas until a real lemmatizer is used.
+- Slug suffixes repeat about every 15 seconds of ID time. The lab loader's IDs advance by sequence, not wall clock, so a collision needs about 62 million passages from one artifact. A production bulk path that follows wall clock would need its ingestion to stay under about 15 seconds, which is not yet measured.
+
+Not measured by this trial: binary size, iOS fsync latency, and lemma-stream quality on real text. Those are the costs in the follow-up above.
+
+Open for a later discussion: ZUIDs inside lemma streams lose their case, which merges IDs that differ only in case. ZidSpace (`nx-scv/pkg/nameforma/src/zid-space.ts`) may help with that, but zids are session-local and are not stored in `lemmas` (see `doc/07XLkJ-WorkGraph-as-the-new-Chat.md`), so it is not a direct fix. Not decided.
+
+Decision still open: whether Relate's query strengths outweigh its size and durability costs. Until that is decided, `GraphStoreSQLite` remains the first implementation.
+
+Agent-written queries: Cypher suits agents better than SQL for graph patterns, but the first backend cannot run it. Any agent access should be read-only, with row, hop, and time limits, and writes should stay behind `GraphStore`. The model would need updating before that is built.
+
 ## References
 
 - [Relate repository](https://github.com/relatedb/relate): README, `docs/limitations.md`, `docs/adr/0157-fs-to-graph-import.md`, `docs/api/extensions/install.md`

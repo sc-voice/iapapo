@@ -35,14 +35,14 @@ The same shape, restated as a table (draft — open items marked in Open questio
 
 | Property | Role | Notes / invariants |
 |----------|------|--------------------|
-| `zuid` | Identity | Immutable, globally unique, self-ordering (chronological). The only thing that identifies a node. Never changes. |
+| `zuid` | Identity | Immutable, globally unique, self-ordering (chronological). The only thing that identifies a node. Never changes. Bulk creation that bypasses the shared generator is described in the ZUID doc (§6, "Bulk ingestion"). |
 | `labels` | Roles | Set of strings (e.g. `Person`, `Contact`). Case-sensitive, PascalCase by convention. Zero or more per node, shared across nodes, never unique. `Unknown` reserved for the sentinel endpoint — never set by the application. |
 | `slug` | Handle | Stable, human-readable handle derived from the ZUID prefix and a title; the prefix is extended at creation until the slug is unique within the graph DB (initial prefix: 6 characters, extended by one per collision). Fixed at creation — never changes. Display and reference only — never identity. Indexed for lookup-by-handle (e.g. resolving a slug). Uniqueness is not a model invariant. |
 | `summary` | Summary | Short, human-readable summary of the node. Stored in its own column. Caller-written; the store does not interpret it. |
 | `lemmas` | Search stream | Derived, caller-written lemma stream. Specification: [Graph Search with Lemmas](07XKsd-Graph-Search-with-Lemmas.md). |
 | `data` | Payload | JSON-compatible map for everything else. Convention: `name` (exact, user-visible), `updated_at`. Everything else lands here, untyped. |
 
-Membership in a group is an edge from a member node to the group node: zero or more per node. A group is just a node carrying a label — there is no group property on Node. Edge types carry the semantic role of the connection — a membership edge may be typed e.g. `main_project`.
+Membership in a group is an edge from a member node to the group node: zero or more per node. A group is just a node carrying a label — there is no group property on Node. Edge types carry the semantic role of the connection — a membership edge may be typed e.g. `mainProject`.
 
 Artifact nodes (`Markdown`, `SourceFile`, and others) carry these `data` convention fields: `contentRef` (where the content lives), `contentHash` (or version), and `stale` (true when the content has changed since it was derived). The store does not interpret them.
 
@@ -51,7 +51,7 @@ Artifact nodes (`Markdown`, `SourceFile`, and others) carry these `data` convent
 A connection between two nodes.
 
 - **zuid**: `ZUID` (The immutable, globally unique identifier).
-- **type**: `String` (The semantic role of the connection, e.g., `[:CONTAINS]`, `[:main_project]`).
+- **type**: `String` (The semantic role of the connection, e.g., `[:passage]`, `[:mainProject]`).
 - **from_zuid**: `ZUID` (The source node).
 - **to_zuid**: `ZUID` (The target node; an unknown endpoint is a sentinel node with the `Unknown` label).
 - **data**: `[String: Any]?` (A JSON-compatible map for connection metadata).
