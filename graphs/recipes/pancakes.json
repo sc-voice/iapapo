@@ -1,6 +1,6 @@
 {
   "zuid": "07XVqtb5zQ3C7b2NTVhPx5",
-  "type": "graph.template",
+  "type": "https://raw.githubusercontent.com/sc-voice/iapapo/main/graphs/recipes/schema.json",
   "name": "Pancakes",
   "slug": "07XVr0-Pancakes",
   "root": "07XVqRcQLUcCOE_QJgB7Sw",

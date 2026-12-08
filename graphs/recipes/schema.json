@@ -8,8 +8,9 @@
   "required": ["type", "root", "nodes", "edges"],
   "properties": {
     "type": {
-      "const": "schema.json",
-      "description": "The URL of the schema that governs this document. Relative, sibling to this template."
+      "type": "string",
+      "format": "uri",
+      "description": "The URL of the schema that governs this document."
     },
     "zuid": {
       "$ref": "#/$defs/zuid",
