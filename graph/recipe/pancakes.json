@@ -1,8 +1,8 @@
 {
   "zuid": "07XVqtb5zQ3C7b2NTVhPx5",
-  "type": "https://raw.githubusercontent.com/sc-voice/iapapo/main/graphs/recipes/schema.json",
+  "type": "https://raw.githubusercontent.com/sc-voice/iapapo/main/graph/recipe/schema.json",
   "name": "Pancakes",
-  "slug": "07XVr0-Pancakes",
+  "slug": "07XVqt-Pancakes",
   "root": "07XVqRcQLUcCOE_QJgB7Sw",
   "attachEdgeType":  "recipe",
   "nodes": [
@@ -39,8 +39,8 @@
     {
       "zuid": "07XVqRi5_ImBQ9Lfua8pdU",
       "labels": ["Ingredient"],
-      "name": "Eggwhites",
-      "summary": "4 Eggs whites whipped to soft peaks",
+      "name": "Egg whites",
+      "summary": "4 Egg whites whipped to soft peaks",
       "quantity": "4"
     },
     {
