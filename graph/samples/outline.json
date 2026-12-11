@@ -1,0 +1,65 @@
+{
+  "nodes": [
+    {
+      "zuid": "07XYzhBevNmAi0DdYDTzjL",
+      "labels": ["Home"],
+      "name": "Home",
+      "summary": "Root of the outline",
+      "lemmas": " home ",
+    },
+    {
+      "zuid": "07XYzhCsSrwAxJzP9BDfxi",
+      "labels": ["Recipes"],
+      "name": "Recipes",
+      "summary": "Recipes folder",
+      "lemmas": " recipes ",
+    },
+    {
+      "zuid": "07XYzhE3tH4BmUZ3VAsFvP",
+      "labels": ["Notes"],
+      "name": "Notes",
+      "summary": "Notes",
+      "lemmas": " notes ",
+    },
+    {
+      "zuid": "07XYzhFFqghAqb3tPSvPyd",
+      "labels": [],
+      "name": "Pancakes",
+      "summary": "Pancakes recipe",
+      "lemmas": " pancakes ",
+    },
+    {
+      "zuid": "07XYzhGUgk8CVqhNEuFCqf",
+      "labels": [],
+      "name": "Tomato soup",
+      "summary": "Tomato soup recipe",
+      "lemmas": " tomato soup ",
+    }
+  ],
+  "edges": [
+    {
+      "zuid": "07XYzhHhkGn9gdMktIdK56",
+      "type": "contains",
+      "fromZUID": "07XYzhBevNmAi0DdYDTzjL",
+      "toZUID": "07XYzhCsSrwAxJzP9BDfxi"
+    },
+    {
+      "zuid": "07XYzhIuEhwBnQQV9iVhf1",
+      "type": "contains",
+      "fromZUID": "07XYzhBevNmAi0DdYDTzjL",
+      "toZUID": "07XYzhE3tH4BmUZ3VAsFvP"
+    },
+    {
+      "zuid": "07XYzhK6SdpAwBkqTyz5uW",
+      "type": "contains",
+      "fromZUID": "07XYzhCsSrwAxJzP9BDfxi",
+      "toZUID": "07XYzhFFqghAqb3tPSvPyd"
+    },
+    {
+      "zuid": "07XYzhLJz8z9uGReQ0hjS0",
+      "type": "contains",
+      "fromZUID": "07XYzhCsSrwAxJzP9BDfxi",
+      "toZUID": "07XYzhGUgk8CVqhNEuFCqf"
+    }
+  ]
+}

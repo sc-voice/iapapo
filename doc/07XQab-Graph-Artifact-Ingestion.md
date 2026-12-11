@@ -15,50 +15,63 @@ zuid: 07XQabEMXgJD79EGf7uGdl
 
 Status: draft. This doc tracks how a Markdown artifact becomes graph nodes, passages, and edges. It collects decisions that are documented elsewhere and marks open questions. Nothing here is decided unless it cites a decided doc.
 
-## 1. Artifact node (Swift: decided, implemented)
+Strategy: The purpose of ingesting an artifact as a graph is to represent the contents of that artifact in a graph that distills the content in a manner that affords efficient access and assimilation of knowledge by human or agent at different levels of detail on demand.
+The ingestion produces consecutive Passage nodes for semantic units (e.g., header, paragraph) that comprise the document.  
+Each Passage is generally associated with a brief, LLM-generated summary during ingestion.
+Passage nodes are therefore atomic units of summary/data information that serve as the basis for creating arbitrary serializable knowledge graphs during future inference exploration.
+Since node data is bijective with an exact portion of the ingested artifact, no information is lost.
+Since the data is summarized, Passage.summary facilitates rapid conceptual alignment, while node.data provides a complete reference of the original passage in the source artifact.
+The summary/data organization of passage nodes can therefore help reduce context bloat and facilitate a "tell me more" style of working with artifacts.
+
+Example: in a SQL representation of the graph with one row for each node, passages can participate in graph search directly by permitting search of lemmas and/or summaries of nodes.
+
+## Artifact node (Swift: implemented, not yet aligned with this design)
+
+Note: the current `MarkdownIngester` implements the old mapping — `zuid`/`slug` from the front matter, `contentRef`/`contentHash`/`stale` in `data`. It is not yet aligned with this design.
 
 `MarkdownIngester` (`VACore/Sources/VACore/MarkdownIngester.swift`) turns one file into one `Node`:
 
-- `zuid` and `slug` come from the front matter; both are required.
+- `zuid` and `slug` are graph-side — assigned by the graph (or chosen by the caller). They are never required to come from the front matter; the document's own metadata is not the node's identity.
 - `labels`: `Markdown`, `Artifact`.
 - `summary`: the model's summary of the body. The YAML front matter is never summarized.
 - `lemmas`: built from the summary with the caller-owned `Lemmatizer`. See `07XKsd-Graph-Search-with-Lemmas.md`.
-- `data`: `contentRef` (path), `contentHash` (SHA-256 of the file), `stale` (false), `name` (first `# ` heading), `summary`, and `updated` if present.
+- `data`: the YAML front matter — the document's own metadata, stored whole. The body is not in the artifact's `data`; it lives in the passage nodes.
+- `dataSignature` (optional): a captured signature of the node's `data`, for validation. The granularity is an application concern.
 
-The summary comes from `LLMProvider.summaryPrompt` (three sentences, omitting data, greedy). The on-device path is `scripts/summarize.sh`, which uses `fm`; it is not identical to the app path, and the cause is unverified.
+The summary comes from `LLMProvider.summaryPrompt` (1–3 sentences, omitting data, greedy: deterministic, so the same input gives the same summary).
 
-## 2. Passage nodes (proposed, not implemented)
+## Passage nodes (proposed, not implemented)
 
-- Split the artifact body at blank lines. Each passage is one node. Its `summary` is the passage text, since a passage is short enough to stand as its own summary.
+- Split the artifact body at blank lines. Each passage is one node. Its `summary` is an automated, LLM-generated summary of 1–3 sentences.
+- Passages can be of different types (e.g., `Passage.YAML`, `Passage.text`, `Passage.Table`, etc.). The type is not yet defined.
+- Its `data` is the passage's content — the text, stored whole.
 - Passages are created when the artifact is loaded and are session-lifetime (ephemeral).
-- Creation is top to bottom, so passage `zuid`s follow document order (see §3).
+- Creation is top to bottom, so passage `zuid`s follow document order (see [[Edges and order]]).
 - Open: short passages (headings, list items, table rows) and structural blocks (code blocks split by blank lines) need a rule. Not decided.
 - Open: passage `slug`. Candidates are the ZUID prefix plus the first N words, or an embedded key term. Both fit the slug rule in the graph model.
 
-## 3. Edges and order (proposed)
+## Edges and order (proposed)
 
 - Edge: `Artifact → Passage`, one per passage. The edge type is not defined in the graph model. Open: a sketch-only type, or a model change first.
-- Order: sort the artifact's edges by `to_zuid`. Passages are created in document order, and the default ZUID constructor is monotonic within one process, so this gives document order. No ordinal field is added.
+- Order: Artifact passage nodes zuids are comparable in ingested document order.
+- The traversal — artifact root, then its passages in edge order — is the precise traversal that orders the collection of `data` records. Header, then each passage, in document order, is the bijection to the document.
+- The ingested artifact graph will be a tree whose pre-order traversal (children in edge order) can be used to reproduce the original artifact.
 - Open: cross-process order. Not needed for the current trial.
 
-## 4. Bulk creation and uniqueness
-
-- Passage IDs use the explicit path, `create(millis:sequence:signature:)`, with the artifact's signature and a locally stepped `(millis, sequence)`. This path takes no lock; the caller owns uniqueness and order. See `07XNJx-ZUID-A-FuzzyID-for-Humans.md` §6, "Bulk ingestion".
-- The rule holds only if one process ingests each artifact.
-- Throughput: the shared generator's lock serializes default `ZUID()` calls in one process. The bulk path avoids it. The cost of the lock is not measured.
-
-## 5. Other ingesters (TBD)
+## Other ingesters (TBD)
 
 - **TypeScriptIngester:** TBD. The TypeScript side has `ZUID` in `nx-nameforma` and no ingester for Markdown artifacts in this repo yet.
 - **Other languages or formats:** TBD.
 
-## 6. Open questions
+## Open questions
 
-- Short-passage and block-boundary rule (§2).
-- Passage `slug` form (§2).
-- Edge type: sketch-only or model change (§3).
-- Whether a passage's handle must survive a reload (§2 and §3 imply it does not).
-- Lock throughput under heavy concurrent ID creation (§4).
+- Short-passage and block-boundary rule ([[Passage nodes]]).
+- Passage `slug` form ([[Passage nodes]]).
+- Edge type: sketch-only or model change ([[Edges and order]]).
+- Whether a passage's handle must survive a reload ([[Passage nodes]] and [[Edges and order]] imply it does not).
+- The exact shape of the artifact's `data` (parsed header vs. raw text) ([[Artifact node]]).
+- The exact shape of the passage's `data` (string vs. map) ([[Passage nodes]]).
+- Passage type: how passages are classified (e.g., `Passage.YAML`, `Passage.text`, `Passage.Table`) and where the type is stored (labels, `data`, or elsewhere) ([[Passage nodes]]).
 
 ## References
 
@@ -68,3 +81,4 @@ The summary comes from `LLMProvider.summaryPrompt` (three sentences, omitting da
 - `doc/07XN1j-ChatTurns-and-Provenance.md`: artifact mapping and lemma-source decision.
 - `doc/07XQ0b-Neo4j-Relate-GraphStore.md`: Relate trial and passage ideas.
 - `VACore/Sources/VACore/MarkdownIngester.swift`: Swift artifact ingester.
+- `scripts/summarize.sh`: development-time summary tool that uses `fm`, so agents can get a summary during development. The app does not use it; it calls the Swift API directly.

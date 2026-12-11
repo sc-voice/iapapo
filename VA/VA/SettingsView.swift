@@ -56,6 +56,9 @@ struct SettingsView: View {
       .appleFoundationModels.id
   @AppStorage(UserDefaultsSettings.speakSummaryKey) private var speakSummary =
     true
+  /// The label that marks the outline's home node. Blank means the default.
+  @AppStorage(UserDefaultsSettings.homeLabelKey) private var homeLabel =
+    UserDefaultsSettings.defaultHomeLabel
   /// The saved LLM providers, loaded when the screen appears and after the
   /// provider sheet closes.
   @State private var providers: [LLMProvider] = []
@@ -290,6 +293,20 @@ struct SettingsView: View {
             DisclosureGroup(
               isExpanded: expanded(.other),
               content: {
+                VStack(alignment: .leading, spacing: vstackSpacing) {
+                  Text("Home label")
+                  TextField(
+                    UserDefaultsSettings.defaultHomeLabel,
+                    text: $homeLabel,
+                  )
+                  .textFieldStyle(.roundedBorder)
+                  Text(
+                    "The outline's home node is the oldest node carrying this label. Blank uses Home.",
+                  )
+                  .font(.footnote)
+                  .foregroundStyle(.secondary)
+                } // VStack
+                .padding(.leading, vstackLPadding)
                 VStack(alignment: .leading, spacing: vstackSpacing) {
                   Section {
                     ForEach(credits) { entry in

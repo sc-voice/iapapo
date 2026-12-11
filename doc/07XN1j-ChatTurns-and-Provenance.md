@@ -125,14 +125,14 @@ Open:
 The GraphStore prototype is validated by loading the docs in `doc/` as artifact nodes. The test checks how well the model represents itself.
 
 ### Setup
-- Each doc becomes a Markdown artifact node. The zuid and slug come from its front matter, `contentRef` is its path, `contentHash` is its file hash, and `stale` starts as false.
+- Each doc becomes a Markdown artifact node. The zuid comes from its front matter, `contentRef` is its path, `contentHash` is its file hash, and `stale` starts as false.
 - Labels are `Markdown` plus the artifact label. The lemma source for artifacts is the stored summary (see below).
 - Markdown links and References entries become authored `REFERENCES` edges.
 - This conversation is loaded as a Chat with its ChatTurns, so the ChatTurn design is tested too.
 
 ### Acceptance questions
 The store must answer these. Nothing is read off the docs by hand.
-1. Does each doc's front-matter ZUID parse, and does `getNode(bySlug:)` resolve each slug?
+1. Does each doc's front-matter ZUID parse, and does each doc resolve as an artifact node by zuid?
 2. Does a search for "Proxy" return the ChatTurn doc and the graph model doc, and exclude nodes with the `Proxy` label?
 3. Does `deleteNode` refuse a doc that has incoming references or derived-from edges?
 4. After editing a doc, does its `contentHash` change and its `stale` flag become true?
@@ -142,7 +142,7 @@ The store must answer these. Nothing is read off the docs by hand.
 Hubs are not declared. Question 5 asks whether they emerge from the replayed usage.
 
 ### Gaps the test is expected to expose
-- **Slug prefix (resolved).** 6 characters: the initial prefix, extended by one per collision.
+- **Slug prefix (resolved).** 6 characters.
 - **Lemma source for artifacts (resolved).** The stored summary. One source, no union logic — adding the heading (or the body) to the lemma input later is a small ingester change if search proves inadequate. Trade-off: search quality depends on the model's summary, so proper nouns or exact titles may not survive it, and a term that appears only deep in a file does not match (see "Full-text search over large artifacts").
 
 ## References

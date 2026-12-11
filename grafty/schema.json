@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GraphJSON",
+  "description": "Draft, unstable. Internal use only. Serialized form of an InMemoryGraph (VACore/Sources/VACore/Graph.swift). Nodes and edges only; protectedEdgeTypes is not included.",
+  "$comment": "Draft for internal use. Not published. Promote to a stable, versioned schema before any external consumer depends on it.",
+  "type": "object",
+  "required": ["nodes", "edges"],
+  "additionalProperties": false,
+  "properties": {
+    "nodes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/node" }
+    },
+    "edges": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/edge" }
+    }
+  },
+  "$defs": {
+    "zuid": {
+      "type": "string",
+      "minLength": 22,
+      "maxLength": 22,
+      "description": "ZUID text form: 22 characters, no hyphens (see ZUID.swift)."
+    },
+    "node": {
+      "type": "object",
+      "required": ["zuid", "labels", "name", "summary", "lemmas", "data"],
+      "additionalProperties": false,
+      "properties": {
+        "zuid": { "$ref": "#/$defs/zuid" },
+        "labels": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string" }
+        },
+        "name": { "type": "string" },
+        "summary": { "type": "string" },
+        "lemmas": { "type": "string" },
+        "data": { "type": "object" }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": ["zuid", "type", "fromZUID", "toZUID"],
+      "additionalProperties": false,
+      "properties": {
+        "zuid": { "$ref": "#/$defs/zuid" },
+        "type": { "type": "string" },
+        "fromZUID": { "$ref": "#/$defs/zuid" },
+        "toZUID": { "$ref": "#/$defs/zuid" },
+        "data": { "type": "object" }
+      }
+    }
+  }
+}

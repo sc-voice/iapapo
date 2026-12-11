@@ -13,6 +13,7 @@
 		5A1F0A0000000000000000D6 /* A2UISwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1F0A0000000000000000D3 /* A2UISwiftUI */; };
 		5A1F0A0000000000000000D7 /* BasicCatalogSwiftUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1F0A0000000000000000D4 /* BasicCatalogSwiftUI */; };
 		5A1F0A0000000000000000E3 /* OrderedJSON in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1F0A0000000000000000E2 /* OrderedJSON */; };
+		5A1F0A0000000000000000F2 /* outline.json in Resources */ = {isa = PBXBuildFile; fileRef = 5A1F0A0000000000000000F1 /* outline.json */; };
 		F29F3FDF3093B5490097F8D4 /* VACore in Frameworks */ = {isa = PBXBuildFile; productRef = F29F3FDE3093B5490097F8D4 /* VACore */; };
 /* End PBXBuildFile section */
 
@@ -34,6 +35,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		5A1F0A0000000000000000F1 /* outline.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = outline.json; path = ../graph/samples/outline.json; sourceTree = "<group>"; };
 		F29F3FB33093AFC50097F8D4 /* VA.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; name = VA.app; path = IaPapo.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F29F3FC03093AFC60097F8D4 /* VATests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VATests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F29F3FCA3093AFC60097F8D4 /* VAUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = VAUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -93,6 +95,7 @@
 			isa = PBXGroup;
 			children = (
 				F29F3FB53093AFC50097F8D4 /* VA */,
+				5A1F0A0000000000000000F1 /* outline.json */,
 				F29F3FC33093AFC60097F8D4 /* VATests */,
 				F29F3FCD3093AFC60097F8D4 /* VAUITests */,
 				F29F3FB43093AFC50097F8D4 /* Products */,
@@ -244,6 +247,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5A1F0A0000000000000000F2 /* outline.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

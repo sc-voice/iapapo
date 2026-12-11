@@ -43,7 +43,7 @@ Dynamic list templates are expanded in `A2UICore`, in `swift/core/Sources/A2UICo
 
 | Graph concept | A2UI representation | Notes |
 |---|---|---|
-| Node | A data-model entry at `/nodes/<zuid>`, with `labels`, `slug`, and `data` | `lemmas` is search-only and is excluded from every surface's data model. |
+| Node | A data-model entry at `/nodes/<zuid>`, with `labels` and `data` | `lemmas` is search-only and is excluded from every surface's data model. |
 | Edge | A data-model entry at `/edges/<zuid>`, with `from_zuid`, `to_zuid`, `type`, and `data` | Endpoint states are not stored on the edge. The surface computes each endpoint's state (known, unknown, or not loaded) from the loaded nodes. |
 | Node list | `List` over node IDs | Lazy. Use the node ZUID as the stable ID, not the array index. |
 | Node detail | `Column` of `Text` and `TextField` bound to `data` paths | Two-way binding gives edit without any new mechanism. |
@@ -193,11 +193,11 @@ Sources read: `VACore/Sources/VACore/ChatTurn.swift` and `VA/VA/ContentView.swif
 
 1. **The class stays graph-unaware.** `ChatTurn` is a `@MainActor` view model. It exposes a snapshot, and it holds no store reference.
 2. **A value type defines what is archived.** `ChatTurnRecord` is Codable and Sendable. It holds the ZUID, prompt, reply, summary, and errors. Fields not in the record are not archived.
-3. **An archiver owns the graph rules.** It maps a record to a `Node`, computes `labels`, `slug`, and `lemmas`, creates the membership edge to a conversation node, and writes through `GraphStore`.
+3. **An archiver owns the graph rules.** It maps a record to a `Node`, computes `labels` and `lemmas`, creates the membership edge to a conversation node, and writes through `GraphStore`.
 4. **Write once, at finish.** Create the node when the turn finishes, with whatever is known at that moment. The summary task runs in parallel, so the summary may not exist yet. A summary that arrives later is an `updateNode` call on the summary field in `data`, and it re-lemmatizes the node per decision 6.
 5. **Operational detail stays out of the graph.** Provider and model details are not stored on the node. On the node, success or failure is recorded only by `replyError` and `summaryError`.
 6. **Lemmas come from the prompt and the summary.** `lemmas` = lemmatized(userPrompt + summary), using the caller-side lemmatizer. Including the prompt makes the turn searchable as soon as a reply exists, before any summary arrives. Until the summary exists, `lemmas` = lemmatized(userPrompt + agentResponse) (proposed). `lemmas` is derived data, so every edit to the prompt, the reply, or the summary re-lemmatizes the node. Limit: words that appear only in the reply are searchable only before the summary exists.
-7. **The slug comes from the prompt.** The `<zuid-prefix>-<title>` form, where the title is the cleaned prompt, truncated. The prompt is the only title available at creation.
+7. **The slug is derived from the prompt.** The `<zuid-prefix>-<title>` form, where the title is the cleaned prompt, truncated. The prompt is the only title available at creation. `createSlug()` derives it on demand — the store never stores it.
 8. **Chat history is world data.** It is not part of the workgraph. Creation is append-only, but a late summary updates an existing node, so the history is not strictly append-only.
 9. **Node shape.** Labels are `[ChatTurn]`. `data` holds `userPrompt`, `agentResponse`, `agentSummary`, and any errors. The provider ids live on the Chat node, not on each turn. The membership edge points at the Chat node.
 10. **Summary source.** The summary is an accurate, brief answer to the prompt. The summaryProvider initializes it from its own knowledge. If the summaryProvider has no direct knowledge of the prompt, it summarizes `agentResponse` instead.
@@ -242,7 +242,7 @@ The JSON form of the record is the contract between the view model and the archi
 - **Fallback trigger.** How the app knows the summaryProvider lacks direct knowledge of the prompt. Options: the summarizer flags it in its output, or the app always waits for the reply before summarizing. If the fallback runs, the summary depends on the reply, so its state follows the reply's.
 - **Save timing.** A turn may be saved before its summary exists. Decide whether the save waits for the summary, or saves without one and re-lemmatizes when the summary arrives.
 - **Slug rules.** Decide diacritic handling, the truncation length, and the empty-prompt fallback.
-- **Slug prefix (decided).** 6 characters: the initial prefix, extended by one per collision. Slug generation lives in the archiver.
+- **Slug prefix (decided).** 6 characters. Slug generation lives in the archiver.
 - **Chat node.** Not yet defined beyond its two provider ids, which it holds. Define its label, its other fields, and its ZUID. The membership edge targets it.
 - **Search test set.** Lemma quality depends on the lemmatizer. Build a test set for the languages the chat uses.
 

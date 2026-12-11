@@ -16,7 +16,11 @@ struct VAApp: App {
 
   var body: some Scene {
     WindowGroup {
-      ContentView()
+      NavigationSplitView {
+        OutlineSidebar()
+      } detail: {
+        ContentView()
+      }
     }
   }
 }

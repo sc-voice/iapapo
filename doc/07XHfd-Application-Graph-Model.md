@@ -26,25 +26,24 @@ The fundamental unit of the graph.
 
 - **zuid**: `ZUID` (The immutable, globally unique identifier. Inherently contains the creation timestamp).
 - **labels**: `Set<String>` (The roles the node plays, e.g., `[:Person, :Contact]`).
-- **slug**: `String` (A stable, human-readable handle derived from the ZUID prefix and a title; the prefix is extended at creation until the slug is unique within the graph DB; the initial prefix is 6 characters, extended by one per collision). A slug may also serve as an artifact's filename or URL path; nothing requires it.
+- **slug** (derived, not stored): a human-readable handle derived from the ZUID prefix, 6 characters, and a title via `createSlug()`. A slug may also serve as an artifact's filename or URL path; nothing requires it.
+- **name**: `String` (The display name. May be blank. Separate from `data`, which belongs to the artifact.)
 - **summary**: `String` (A short, human-readable summary of the node. Stored in its own column; the store does not interpret it).
 - **lemmas**: `String` (The space-padded lemma stream that node search matches against. Derived data, written by the caller; see [Graph Search with Lemmas](07XKsd-Graph-Search-with-Lemmas.md)).
-- **data**: `[String: Any]` (A JSON-compatible map for all other attributes, including `name` and temporal attributes like `updated_at`).
+- **data**: `[String: Any]` — a bijection to the semantic unit of client data, represented as a JSON-compatible map.
 
 The same shape, restated as a table (draft — open items marked in Open questions below):
 
 | Property | Role | Notes / invariants |
 |----------|------|--------------------|
 | `zuid` | Identity | Immutable, globally unique, self-ordering (chronological). The only thing that identifies a node. Never changes. Bulk creation that bypasses the shared generator is described in the ZUID doc (§6, "Bulk ingestion"). |
-| `labels` | Roles | Set of strings (e.g. `Person`, `Contact`). Case-sensitive, PascalCase by convention. Zero or more per node, shared across nodes, never unique. `Unknown` reserved for the sentinel endpoint — never set by the application. |
-| `slug` | Handle | Stable, human-readable handle derived from the ZUID prefix and a title; the prefix is extended at creation until the slug is unique within the graph DB (initial prefix: 6 characters, extended by one per collision). Fixed at creation — never changes. Display and reference only — never identity. Indexed for lookup-by-handle (e.g. resolving a slug). Uniqueness is not a model invariant. |
+| `labels` | Roles | Case sensitive strings (e.g. `Person`, `Contact`). PascalCase by convention. Zero or more per node, shared across nodes, labels can be used as graph roots. `Unknown` reserved for the sentinel endpoint — never set by the application. |
+| `name` | Display | The display name. May be blank. Separate from `data`, which belongs to the artifact. Caller-written. |
 | `summary` | Summary | Short, human-readable summary of the node. Stored in its own column. Caller-written; the store does not interpret it. |
 | `lemmas` | Search stream | Derived, caller-written lemma stream. Specification: [Graph Search with Lemmas](07XKsd-Graph-Search-with-Lemmas.md). |
-| `data` | Payload | JSON-compatible map for everything else. Convention: `name` (exact, user-visible), `updated_at`. Everything else lands here, untyped. |
+| `data` | Payload | A bijection to the semantic unit of client data, represented as a JSON-compatible map. May be absent on input; a missing key decodes as an empty map. Encoding always writes it. |
 
 Membership in a group is an edge from a member node to the group node: zero or more per node. A group is just a node carrying a label — there is no group property on Node. Edge types carry the semantic role of the connection — a membership edge may be typed e.g. `mainProject`.
-
-Artifact nodes (`Markdown`, `SourceFile`, and others) carry these `data` convention fields: `contentRef` (where the content lives), `contentHash` (or version), and `stale` (true when the content has changed since it was derived). The store does not interpret them.
 
 #### Edge
 
@@ -90,7 +89,6 @@ protocol GraphStore {
     // Node Operations
     func createNode(_ node: Node) async throws -> Node
     func getNode(_ zuid: ZUID) async throws -> Node?
-    func getNode(bySlug slug: String) async throws -> Node?   // slug is indexed for lookup-by-handle
     func updateNode(_ node: Node) async throws -> Node
     func deleteNode(_ zuid: ZUID) async throws -> Node
 
@@ -103,6 +101,8 @@ protocol GraphStore {
     // Traversal & Query
     func edges(from zuid: ZUID, type: String?, direction: Direction) async throws -> [Edge]
     func countEdges(to zuid: ZUID, type: String?) async throws -> Int
+    // Results are in ascending zuid order (chronological). With a limit, the
+    // first N in that order are returned. Callers may rely on this ordering.
     func findNodes(labels: LabelQuery, limit: Int?) async throws -> [Node]
     func fullTextSearch(_ query: String, labels: LabelQuery, limit: Int) async throws -> [Node]
 
@@ -132,7 +132,7 @@ enum GraphWrite {
 
 The API is the abstraction — the operations on the data store. The app works exclusively against the API; the engine is pluggable.
 
-Deletion returns the before-image: `deleteNode`/`deleteEdge` return the deleted node/edge, so the app's undo stack can replay it verbatim (the same `zuid`, `slug`, `labels`, `lemmas`, `data`). A deleted node takes its labels with it — labels are intrinsic to the node — but never its edges: edges are connections to other nodes, and are not deleted with a node.
+Deletion returns the before-image: `deleteNode`/`deleteEdge` return the deleted node/edge, so the app's undo stack can replay it verbatim (the same `zuid`, `labels`, `name`, `lemmas`, `data`). A deleted node takes its labels with it — labels are intrinsic to the node — but never its edges: edges are connections to other nodes, and are not deleted with a node.
 
 A node with incoming `Proxy` or derived-from edges is not deleted by default. `deleteNode` refuses, so no proxy is left dangling and no derived artifact loses its sources. Removing such a node requires removing those incoming edges first, or a tombstone (open question).
 
@@ -147,12 +147,11 @@ Effective for ad hoc graph queries on a smallish database of personal info: the 
 ```sql
 CREATE TABLE nodes (
   zuid TEXT PRIMARY KEY,
-  slug TEXT NOT NULL,
+  name TEXT NOT NULL,
   summary TEXT NOT NULL,
   lemmas TEXT NOT NULL,   -- Space-padded lemmatized tokens for search
-  data TEXT NOT NULL     -- JSON: exact name and the rest
+  data TEXT NOT NULL     -- JSON: the node's payload
 );
-CREATE INDEX idx_nodes_slug ON nodes(slug);
 CREATE TABLE labels (
   zuid TEXT NOT NULL,
   label TEXT NOT NULL,
@@ -196,6 +195,7 @@ Node search matches a query against each node's `lemmas` column and ranks the re
 - **Edge scope** — may an edge span groups, or must both endpoints share one?
 - **Sync** — how a device workgraph reconciles with the world graph: conflict resolution, unknown-endpoint handling, deletion propagation. To be addressed once the UX prototype provides sufficient information about what needs to be sync'ed.
 - **Deep query backend** — Relate (Cypher) is deferred. Provenance chains, documents derived from documents, and hub ranking are multi-hop, so this is the likely first trigger. Revisit once those queries are implemented on SQLite and the recursive SQL becomes hard to maintain. A pattern query like "find me veterans of the USMC called Bob" is the same shape of need.
+- **dataSignature** — a captured signature of the node's `data`, for validation. Not yet part of the model or the implementation (the artifact-ingestion doc references it); open whether it belongs on the node at all, and if so, at what granularity.
 
 ## References
 (none)

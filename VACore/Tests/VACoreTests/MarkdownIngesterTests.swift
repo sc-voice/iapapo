@@ -25,10 +25,9 @@ private func writeFixture(
     at: directory,
     withIntermediateDirectories: true,
   )
-  let path = directory.appendingPathComponent("fixture.md").path
+  let path = directory.appendingPathComponent("07XN1j-Fixture-Doc.md").path
   let fences = frontMatter ?? "---\n"
     + "zuid: \(fixtureZuid().description)\n"
-    + "slug: \"07XN1j-Fixture-Doc\"\n"
     + "description: \"A fixture document.\"\n"
     + "updated: 2026-12-02\n"
     + "---"
@@ -75,7 +74,6 @@ private actor StubSummarizer: Summarizer {
   )
 
   #expect(node.zuid == fixtureZuid())
-  #expect(node.slug == "07XN1j-Fixture-Doc")
   #expect(node.labels == ["Markdown", "Artifact"])
   #expect(node.summary == "stub summary")
   // Lemmas come from the summary, not the body.
@@ -113,7 +111,6 @@ private actor StubSummarizer: Summarizer {
   // The YAML front matter is never sent to the summarizer.
   #expect(input?.contains("---") == false)
   #expect(input?.contains("zuid:") == false)
-  #expect(input?.contains("slug:") == false)
   #expect(input?.contains("description:") == false)
   #expect(input?.contains("updated:") == false)
 }
@@ -139,7 +136,7 @@ private actor StubSummarizer: Summarizer {
   #expect(node1.data["contentHash"] != node2.data["contentHash"])
 }
 
-@Test func fallsBackToSlugTitleWhenNoHeading() async throws {
+@Test func fallsBackToFileStemTitleWhenNoHeading() async throws {
   let path = try writeFixture(body: "No heading here.\n")
   defer { removeFixture(path) }
 
@@ -171,11 +168,11 @@ private actor StubSummarizer: Summarizer {
 }
 
 @Test func throwsOnMalformedFrontMatter() async throws {
-  let path = try writeFixture(frontMatter: "---\nslug not a pair\n---")
+  let path = try writeFixture(frontMatter: "---\nnot a pair\n---")
   defer { removeFixture(path) }
 
   await #expect(
-    throws: MarkdownIngesterError.malformedFrontMatter("slug not a pair"),
+    throws: MarkdownIngesterError.malformedFrontMatter("not a pair"),
   ) {
     var lemmatizer = Lemmatizer(lang: "en")
     try await MarkdownIngester().ingest(
@@ -188,7 +185,7 @@ private actor StubSummarizer: Summarizer {
 
 @Test func throwsOnMissingZUID() async throws {
   let path = try writeFixture(
-    frontMatter: "---\nslug: \"07XN1j-Fixture-Doc\"\n---",
+    frontMatter: "---\ndescription: \"A fixture document.\"\n---",
   )
   defer { removeFixture(path) }
 
@@ -202,25 +199,9 @@ private actor StubSummarizer: Summarizer {
   }
 }
 
-@Test func throwsOnMissingSlug() async throws {
-  let path = try writeFixture(
-    frontMatter: "---\nzuid: \(fixtureZuid().description)\n---",
-  )
-  defer { removeFixture(path) }
-
-  await #expect(throws: MarkdownIngesterError.missingField("slug")) {
-    var lemmatizer = Lemmatizer(lang: "en")
-    try await MarkdownIngester().ingest(
-      path,
-      summarizer: StubSummarizer(),
-      lemmatizer: &lemmatizer,
-    )
-  }
-}
-
 @Test func throwsOnInvalidZUID() async throws {
   let path = try writeFixture(
-    frontMatter: "---\nzuid: not-a-zuid\nslug: \"07XN1j-Fixture-Doc\"\n---",
+    frontMatter: "---\nzuid: not-a-zuid\n---",
   )
   defer { removeFixture(path) }
 
@@ -283,7 +264,6 @@ func ingestsDocWithActualSummary() async throws {
   // Deterministic fields: exact values from the doc's front matter and body.
   let expectedZUID = try ZUID.fromString("07XNJxkTgVQCO_mij8uSf1")
   #expect(node.zuid == expectedZUID)
-  #expect(node.slug == "07XNJx-ZUID-A-FuzzyID-for-Humans")
   #expect(node.labels == ["Markdown", "Artifact"])
   #expect(node.data["name"] == .string("ZUID: A FuzzyID for Humans"))
   #expect(node.data["stale"] == .bool(false))
@@ -425,5 +405,6 @@ private let zuidReferenceSummary = "ZUID is a 22-character identifier designed f
   #expect(node.lemmas.contains(" zuid "))
   #expect(node.lemmas.contains(" identifier "))
   // The slug is front matter, not summary, so its token must be absent.
+  // (The doc's front matter still carries `slug`; the ingester ignores it.)
   #expect(!node.lemmas.contains("07xnjx"))
 }

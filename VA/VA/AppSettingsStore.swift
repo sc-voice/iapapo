@@ -16,6 +16,10 @@ struct UserDefaultsSettings: AppSettings {
   static let showMicLevelKey = "showMicLevel"
   /// UserDefaults key for whether the wake word listener runs. Off by default.
   static let enableWakeWordKey = "enableWakeWord"
+  /// UserDefaults key for the label that marks the graph's home node.
+  static let homeLabelKey = "homeLabel"
+  /// Home label when Settings has no value.
+  static let defaultHomeLabel = "Home"
   /// Ambient wake margin in dB when Settings has no value.
   static let defaultAmbientWakeDb: Double = 5
   /// Listen timeout in seconds when Settings has no value: one minute.
@@ -33,5 +37,12 @@ struct UserDefaultsSettings: AppSettings {
   var listenTimeout: Double {
     UserDefaults.standard.object(forKey: Self.listenTimeoutKey) as? Double
       ?? Self.defaultListenTimeout
+  }
+
+  /// The label that marks the home node of the outline. An empty stored value
+  /// falls back to `defaultHomeLabel`, so the sidebar never looks for "".
+  var homeLabel: String {
+    let stored = UserDefaults.standard.string(forKey: Self.homeLabelKey) ?? ""
+    return stored.isEmpty ? Self.defaultHomeLabel : stored
   }
 }

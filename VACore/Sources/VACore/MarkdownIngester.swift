@@ -18,14 +18,14 @@ public enum MarkdownIngesterError: Error, Equatable {
 /// Ingests a Markdown document into a `Node`.
 ///
 /// The mapping (doc/07XN1j-ChatTurns-and-Provenance.md, "Self-validation"):
-/// - `zuid` and `slug` come from the doc's front matter.
+/// - `zuid` comes from the doc's front matter.
 /// - `labels` are `["Markdown", "Artifact"]`.
 /// - `lemmas` come from the summary, lemmatized with the caller-owned
 ///   `Lemmatizer` (the store never lemmatizes).
 /// - `data` carries `contentRef` (the path as passed), `contentHash`
 ///   (SHA-256 of the file contents, lowercase hex), `stale` (false —
-///   freshly derived), `name` (the first `# ` heading, or the slug's title
-///   part), `summary` (the model's summary of the document body, from the
+///   freshly derived), `name` (the first `# ` heading, or the title part of
+///   the file stem), `summary` (the model's summary of the document body, from the
 ///   `Summarizer` — the YAML front matter is never summarized), and `updated`
 ///   when present.
 public struct MarkdownIngester: Sendable {
@@ -62,9 +62,6 @@ public struct MarkdownIngester: Sendable {
     guard let zuidText = fields["zuid"], !zuidText.isEmpty else {
       throw MarkdownIngesterError.missingField("zuid")
     }
-    guard let slug = fields["slug"], !slug.isEmpty else {
-      throw MarkdownIngesterError.missingField("slug")
-    }
     let zuid: ZUID
     do {
       zuid = try ZUID.fromString(zuidText)
@@ -74,7 +71,10 @@ public struct MarkdownIngester: Sendable {
     let contentHash = SHA256.hash(data: bytes)
       .compactMap { String(format: "%02x", $0) }
       .joined()
-    let name = heading(from: body) ?? slugTitle(from: slug)
+    let stem = URL(fileURLWithPath: path)
+      .deletingPathExtension()
+      .lastPathComponent
+    let name = heading(from: body) ?? titlePart(from: stem)
     // The summary comes from the model over the body alone; the YAML front
     // matter is excluded.
     let summary = try await summarizer.summarize(body)
@@ -92,7 +92,6 @@ public struct MarkdownIngester: Sendable {
     return Node(
       zuid: zuid,
       labels: ["Markdown", "Artifact"],
-      slug: slug,
       summary: summary,
       lemmas: lemmas,
       data: data,
@@ -112,11 +111,11 @@ public struct MarkdownIngester: Sendable {
     return nil
   }
 
-  /// The title part of a slug, e.g. `07XN1j-ChatTurns-and-Provenance` →
+  /// The title part of a file stem, e.g. `07XN1j-ChatTurns-and-Provenance` →
   /// `ChatTurns and Provenance`.
-  private func slugTitle(from slug: String) -> String {
-    let title = slug.split(separator: "-", maxSplits: 1).last
-      .map(String.init) ?? slug
+  private func titlePart(from stem: String) -> String {
+    let title = stem.split(separator: "-", maxSplits: 1).last
+      .map(String.init) ?? stem
     return title.replacingOccurrences(of: "-", with: " ")
   }
 }

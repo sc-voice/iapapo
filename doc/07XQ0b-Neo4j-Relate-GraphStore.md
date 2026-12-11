@@ -120,7 +120,6 @@ What the trial showed:
 - Summary-text search and token-stub search returned different sets. A case-sensitive search for `' ZUID '` in summaries found 11 passages, while the token stub for `zuid` found more, because the stub also matches words next to punctuation.
 - Traversal is the step that tied the answer back to its source document. The artifact matched no term itself, so it appeared only through the edge.
 - The lemma stub has known gaps. It keeps inflected forms as written, so `ZUIDs` does not match `zuid`. It lowercases IDs inside the text, which can merge IDs that differ only in case. Summaries stand in for lemmas until a real lemmatizer is used.
-- Slug suffixes repeat about every 15 seconds of ID time. The lab loader's IDs advance by sequence, not wall clock, so a collision needs about 62 million passages from one artifact. A production bulk path that follows wall clock would need its ingestion to stay under about 15 seconds, which is not yet measured.
 
 Not measured by this trial: binary size, iOS fsync latency, and lemma-stream quality on real text. Those are the costs in the follow-up above.
 

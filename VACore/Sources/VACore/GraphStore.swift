@@ -8,8 +8,8 @@ import Foundation
 /// - `labels` — the roles the node plays (e.g. `["Markdown"]`). Zero or more
 ///   per node, shared across nodes, never unique. `Unknown` is reserved for
 ///   the sentinel endpoint and never set by the application.
-/// - `slug` — a stable, human-readable handle derived from the ZUID prefix
-///   and a title. Display and reference only — never identity.
+/// - `name` — the display name. May be blank. Separate from `data`, which
+///   belongs to the artifact.
 /// - `summary` — a short, human-readable summary of the node. Stored in its
 ///   own column; the store does not interpret it.
 /// - `lemmas` — the space-padded lemma stream the search matches against.
@@ -19,7 +19,7 @@ import Foundation
 public struct Node: Codable, Equatable, Sendable {
   public let zuid: ZUID
   public let labels: Set<String>
-  public let slug: String
+  public let name: String
   public let summary: String
   public let lemmas: String
   public let data: [String: JSONValue]
@@ -27,17 +27,49 @@ public struct Node: Codable, Equatable, Sendable {
   public init(
     zuid: ZUID,
     labels: Set<String>,
-    slug: String,
+    name: String = "",
     summary: String,
     lemmas: String,
     data: [String: JSONValue],
   ) {
     self.zuid = zuid
     self.labels = labels
-    self.slug = slug
+    self.name = name
     self.summary = summary
     self.lemmas = lemmas
     self.data = data
+  }
+
+  /// The slug this node would get from its zuid and text: the first 6
+  /// characters of the zuid text, then up to the first four words of the text
+  /// as lowercase ASCII joined by hyphens, capped at 64 characters. The text is
+  /// `name`, or `summary` when the name is blank. Diacritics are folded first.
+  /// If both are blank, the result is the prefix alone. The result is a
+  /// candidate, derived on demand — the store never stores it.
+  public func createSlug() -> String {
+    let prefix = String(zuid.text.prefix(6))
+    let source = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      ? summary
+      : name
+    let folded = source.folding(options: .diacriticInsensitive, locale: nil)
+    var words: [String] = []
+    var word = ""
+    for character in folded.lowercased() {
+      if character.isASCII, character.isLetter || character.isNumber {
+        word.append(character)
+      } else if !word.isEmpty {
+        words.append(word)
+        word = ""
+      }
+    }
+    if !word.isEmpty {
+      words.append(word)
+    }
+    var title = String(words.prefix(4).joined(separator: "-").prefix(64))
+    while title.hasSuffix("-") {
+      title.removeLast()
+    }
+    return title.isEmpty ? prefix : "\(prefix)-\(title)"
   }
 }
 
@@ -108,8 +140,6 @@ public protocol GraphStore {
   // Node Operations
   func createNode(_ node: Node) async throws -> Node
   func getNode(_ zuid: ZUID) async throws -> Node?
-  /// Resolves a slug — the slug is indexed for lookup-by-handle.
-  func getNode(bySlug slug: String) async throws -> Node?
   func updateNode(_ node: Node) async throws -> Node
   /// Deletes the node and returns the before-image. Edges are not deleted
   /// with the node.

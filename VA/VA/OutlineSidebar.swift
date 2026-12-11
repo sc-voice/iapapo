@@ -1,0 +1,41 @@
+import SwiftUI
+import VACore
+
+/// The sidebar outline, built from the bundled `outline.json`. Interim: it
+/// reads the graph once when it appears and does not change the detail.
+struct OutlineSidebar: View {
+  @State private var roots: [OutlineItem] = []
+
+  var body: some View {
+    List(roots, children: \.children) { item in
+      Text(item.node.name.isEmpty ? "\(item.node.zuid)" : item.node.name)
+    }
+    .navigationTitle("Outline")
+    .task { roots = await OutlineSidebar.load() }
+  }
+
+  /// Loads the bundled outline. A missing or undecodable file yields an empty
+  /// outline. The file is never written.
+  static func load() async -> [OutlineItem] {
+    guard let url = Bundle.main.url(forResource: "outline", withExtension: "json"),
+          let text = try? String(contentsOf: url, encoding: .utf8),
+          let json = try? GraphJSON.fromString(text),
+          let graph = try? await json.toGraph() else { return [] }
+
+    let label = UserDefaultsSettings().homeLabel
+    let rootNodes: [Node]
+    if let home = try? await Outline.homeRoot(label: label, in: graph) {
+      rootNodes = [home]
+    } else {
+      rootNodes = (try? await Outline.roots(edgeType: "contains", in: graph)) ?? []
+    }
+
+    var items: [OutlineItem] = []
+    for node in rootNodes {
+      if let tree = try? await Outline.tree(root: node.zuid, edgeType: "contains", in: graph) {
+        items.append(tree)
+      }
+    }
+    return items
+  }
+}
