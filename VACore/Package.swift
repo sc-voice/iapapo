@@ -27,6 +27,14 @@ let package = Package(
             name: "eval_take",
             targets: ["eval_take"]
         ),
+        .executable(
+            name: "zid",
+            targets: ["zid"]
+        ),
+    ],
+    dependencies: [
+        // Argument parsing for the zid CLI.
+        .package(url: "https://github.com/apple/swift-argument-parser", from: "1.5.0"),
     ],
     targets: [
         // Targets are the basic building blocks of a package, defining a module or a test suite.
@@ -58,6 +66,18 @@ let package = Package(
         .executableTarget(
             name: "eval_take",
             dependencies: ["VACore"]
+        ),
+        // The zid CLI: a root command in zid.swift, one file per subcommand.
+        .executableTarget(
+            name: "zid",
+            dependencies: [
+                "VACore",
+                .product(name: "ArgumentParser", package: "swift-argument-parser"),
+            ]
+        ),
+        .testTarget(
+            name: "zidTests",
+            dependencies: ["zid", "VACore"]
         ),
         .testTarget(
             name: "VACoreSpeechTests",

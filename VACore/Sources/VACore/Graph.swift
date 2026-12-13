@@ -1,23 +1,169 @@
+import CryptoKit
 import Foundation
 
-// Graph.swift is an in-memory implementation of the GraphStore protocol.
-// Graph.swift can be used by itself for in-memory graph models.
-// It can also be extended to facilitate GraphStore implementation for durable stores.
+/// A node in the graph model
+/// (doc/07XHfd-Application-Graph-Model.md).
+///
+/// - `zuid` — the identity. Immutable, globally unique, self-ordering
+///   (chronological). The only thing that identifies a node.
+/// - `labels` — the roles the node plays (e.g. `["Markdown"]`). Zero or more
+///   per node, shared across nodes, never unique. `Unknown` is reserved for
+///   the sentinel endpoint and never set by the application.
+/// - `name` — the display name. May be blank. Separate from `data`, which
+///   belongs to the artifact.
+/// - `summary` — a short, human-readable summary of the node. Stored in its
+///   own column; the store does not interpret it.
+/// - `lemmas` — the space-padded lemma stream the search matches against.
+///   Derived data, written by the caller; the store never lemmatizes.
+/// - `data` — a JSON-compatible map for everything else (e.g. `city`,
+///   `telephone`, `age``). The store does not interpret it.
+public struct Node: Codable, Equatable, Sendable {
+  public let zuid: ZUID
+  public let labels: Set<String>
+  public let name: String
+  public let summary: String
+  public let lemmas: String
+  public let data: [String: JSONValue]
 
-/// Every node and edge of an `InMemoryGraph`, for persistence.
-public struct GraphJSON: Codable, Equatable, Sendable {
-  public let nodes: [Node]
-  public let edges: [Edge]
-
-  public init(nodes: [Node], edges: [Edge]) {
-    self.nodes = nodes
-    self.edges = edges
+  public init(
+    zuid: ZUID,
+    labels: Set<String>,
+    name: String = "",
+    summary: String,
+    lemmas: String,
+    data: [String: JSONValue],
+  ) {
+    self.zuid = zuid
+    self.labels = labels
+    self.name = name
+    self.summary = summary
+    self.lemmas = lemmas
+    self.data = data
   }
 
-  /// Captures every node and edge of `graph`, in zuid order.
-  public static func fromGraph(_ graph: InMemoryGraph) async -> GraphJSON {
+  /// The slug this node would get from its zuid and text: the first 6
+  /// characters of the zuid text, then up to the first four words of the text
+  /// as lowercase ASCII joined by hyphens, capped at 64 characters. The text is
+  /// `name`, or `summary` when the name is blank. Diacritics are folded first.
+  /// If both are blank, the result is the prefix alone. The result is a
+  /// candidate, derived on demand — the store never stores it.
+  public func createSlug() -> String {
+    let prefix = String(zuid.text.prefix(6))
+    let source = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      ? summary
+      : name
+    let folded = source.folding(options: .diacriticInsensitive, locale: nil)
+    var words: [String] = []
+    var word = ""
+    for character in folded.lowercased() {
+      if character.isASCII, character.isLetter || character.isNumber {
+        word.append(character)
+      } else if !word.isEmpty {
+        words.append(word)
+        word = ""
+      }
+    }
+    if !word.isEmpty {
+      words.append(word)
+    }
+    var title = String(words.prefix(4).joined(separator: "-").prefix(64))
+    while title.hasSuffix("-") {
+      title.removeLast()
+    }
+    return title.isEmpty ? prefix : "\(prefix)-\(title)"
+  }
+}
+
+/// An edge between two nodes.
+public struct Edge: Codable, Equatable, Sendable {
+  /// The identity of the edge.
+  public let zuid: ZUID
+  /// The semantic role of the connection (e.g. `main_project`, `REFERENCES`).
+  public let type: String
+  /// The source node.
+  public let fromZUID: ZUID
+  /// The target node.
+  public let toZUID: ZUID
+  /// Optional connection metadata.
+  public let data: [String: JSONValue]?
+
+  public init(
+    zuid: ZUID,
+    type: String,
+    fromZUID: ZUID,
+    toZUID: ZUID,
+    data: [String: JSONValue]? = nil,
+  ) {
+    self.zuid = zuid
+    self.type = type
+    self.fromZUID = fromZUID
+    self.toZUID = toZUID
+    self.data = data
+  }
+}
+
+/// The direction of a traversal.
+public enum Direction: Sendable {
+  case outgoing
+  case incoming
+  case undirected
+}
+
+/// A label filter for node queries.
+///
+/// - `all`: the node must carry every label in this set.
+/// - `none`: the node must carry none of the labels in this set.
+public struct LabelQuery: Codable, Equatable, Sendable {
+  public let all: Set<String>
+  public let none: Set<String>
+
+  public init(all: Set<String> = [], none: Set<String> = []) {
+    self.all = all
+    self.none = none
+  }
+}
+
+/// A write in an atomic batch. `apply` is all-or-nothing.
+public enum GraphWrite: Sendable {
+  case createNode(Node)
+  case updateNode(Node)
+  case createEdge(Edge)
+  case updateEdge(Edge)
+  case deleteEdge(ZUID)
+}
+
+
+/// JSON persistance wrapper
+///
+/// `signature` is stored for serialization only. The client that writes the
+/// snapshot sets it, and it may use its own method. It is not the verification
+/// source: `getSignature()` computes the default signature on demand.
+public struct GraphSnapshot: Codable, Equatable, Sendable {
+  /// Identifies this capture. Two captures of the same graph have different
+  /// `zuid`s. It is not part of the content that `getSignature()` hashes.
+  public let zuid: ZUID
+  public let nodes: [Node]
+  public let edges: [Edge]
+  /// Client-set signature, omitted from JSON when `nil`.
+  public let signature: String?
+
+  public init(
+    zuid: ZUID,
+    nodes: [Node],
+    edges: [Edge],
+    signature: String? = nil,
+  ) {
+    self.zuid = zuid
+    self.nodes = nodes
+    self.edges = edges
+    self.signature = signature
+  }
+
+  /// Captures every node and edge of `graph`, in zuid order, under a new `zuid`.
+  public static func fromGraph(_ graph: InMemoryGraph) async -> GraphSnapshot {
     let (nodes, edges) = await graph.contents()
-    return GraphJSON(
+    return GraphSnapshot(
+      zuid: ZUID.create(),
       nodes: nodes.sorted { $0.zuid < $1.zuid },
       edges: edges.sorted { $0.zuid < $1.zuid },
     )
@@ -32,17 +178,41 @@ public struct GraphJSON: Codable, Equatable, Sendable {
   public func toString() throws -> String {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-    let compact = try encoder.encode(GraphJSON(
+    let compact = try encoder.encode(GraphSnapshot(
+      zuid: zuid,
       nodes: nodes.sorted { $0.zuid < $1.zuid },
       edges: edges.sorted { $0.zuid < $1.zuid },
+      signature: signature,
     ))
     return Self.indented(String(decoding: compact, as: UTF8.self))
   }
 
+  /// The default signature: SHA-256 of the sorted nodes and edges, as lowercase
+  /// hex. It ignores `zuid` and the stored `signature`, so it depends only on
+  /// the content. Pure: nothing is stored.
+  /// - Throws: `EncodingError`, as `toString()` does.
+  public func getSignature() throws -> String {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+    let content = Content(
+      nodes: nodes.sorted { $0.zuid < $1.zuid },
+      edges: edges.sorted { $0.zuid < $1.zuid },
+    )
+    let text = Self.indented(String(decoding: try encoder.encode(content), as: UTF8.self))
+    let digest = SHA256.hash(data: Data(text.utf8))
+    return digest.map { String(format: "%02x", $0) }.joined()
+  }
+
+  /// The content hashed by `getSignature()`: nodes and edges only.
+  private struct Content: Encodable {
+    let nodes: [Node]
+    let edges: [Edge]
+  }
+
   /// Parses JSON text in the shape `toString()` writes.
-  /// - Throws: `DecodingError` if the text is not a valid `GraphJSON`.
-  public static func fromString(_ text: String) throws -> GraphJSON {
-    try JSONDecoder().decode(GraphJSON.self, from: Data(text.utf8))
+  /// - Throws: `DecodingError` if the text is not a valid `GraphSnapshot`.
+  public static func fromString(_ text: String) throws -> GraphSnapshot {
+    try JSONDecoder().decode(GraphSnapshot.self, from: Data(text.utf8))
   }
 
   /// Re-indents compact JSON from `JSONEncoder`. String contents are copied
@@ -116,7 +286,7 @@ public struct GraphJSON: Codable, Equatable, Sendable {
 }
 
 /// Label order is fixed here, because `labels` is a `Set` with no stable order.
-/// Object key order is fixed by the encoder: use `GraphJSON.toString()`.
+/// Object key order is fixed by the encoder: use `GraphSnapshot.toString()`.
 ///
 /// This encoder is hand-written and lists every property by name. When `Node`
 /// gains a property, add it here too, or it is silently dropped from JSON.
@@ -150,7 +320,7 @@ extension Node {
   }
 }
 
-/// Errors thrown by `InMemoryGraph`.
+/// Errors thrown by a `Graph`.
 public enum GraphError: Error, Equatable {
   case nodeExists(ZUID)
   case nodeNotFound(ZUID)
@@ -163,207 +333,47 @@ public enum GraphError: Error, Equatable {
   case deleteRefused(ZUID)
 }
 
-/// Reference in-memory implementation of `GraphStore`, for tests and
-/// prototypes. It carries the shared graph rules, so any other store should
-/// match its behavior. Storage is the only part a real backend replaces.
+/// The mutable graph: the abstract interface for all graph operations.
 ///
-/// Rules enforced here (doc/07XHfd-Application-Graph-Model.md):
-/// - `zuid` is the identity.
-/// - Edges require both endpoints to be stored nodes.
-/// - `deleteNode` returns the before-image, never deletes edges, and refuses
-///   when an incoming edge has a protected type (`Proxy`, derived-from).
-/// - `apply` is all-or-nothing.
-/// - Results are ordered by `zuid` (chronological).
-///
-/// The protected edge types are an assumption: the doc names the rule but not
-/// the type strings. Pass `protectedEdgeTypes` to change them.
-public actor InMemoryGraph: GraphStore {
-  /// Default edge types that block deleting their target node.
-  public static let defaultProtectedEdgeTypes: Set<String> = ["Proxy", "derivedFrom"]
+/// The app works exclusively against the protocol; the engine is pluggable
+/// (`InMemoryGraph` for tests and templates; SQLite and Relate later). This
+/// file declares the contract.
+public protocol Graph {
+  // Node Operations
+  func createNode(_ node: Node) async throws -> Node
+  func getNode(_ zuid: ZUID) async throws -> Node?
+  func updateNode(_ node: Node) async throws -> Node
+  /// Deletes the node and returns the before-image. Edges are not deleted
+  /// with the node.
+  func deleteNode(_ zuid: ZUID) async throws -> Node
 
-  private var nodes: [ZUID: Node] = [:]
-  private var edgeStore: [ZUID: Edge] = [:]
-  private let protectedEdgeTypes: Set<String>
+  // Edge Operations
+  func createEdge(_ edge: Edge) async throws -> Edge
+  /// Updates an edge (e.g. when an unknown endpoint becomes known).
+  func updateEdge(_ edge: Edge) async throws -> Edge
+  func getEdge(_ zuid: ZUID) async throws -> Edge?
+  /// Deletes the edge and returns the before-image.
+  func deleteEdge(_ zuid: ZUID) async throws -> Edge
 
-  /// - Parameter protectedEdgeTypes: Edge types that block deleting their
-  ///   target node. Defaults to `defaultProtectedEdgeTypes`.
-  public init(protectedEdgeTypes: Set<String> = InMemoryGraph.defaultProtectedEdgeTypes) {
-    self.protectedEdgeTypes = protectedEdgeTypes
-  }
-
-  // MARK: - Nodes
-
-  /// Stores a new node.
-  /// - Throws: `GraphError.nodeExists` if the zuid is already stored.
-  public func createNode(_ node: Node) throws -> Node {
-    guard nodes[node.zuid] == nil else { throw GraphError.nodeExists(node.zuid) }
-    nodes[node.zuid] = node
-    return node
-  }
-
-  public func getNode(_ zuid: ZUID) -> Node? {
-    nodes[zuid]
-  }
-
-  /// Replaces a stored node's fields.
-  /// - Throws: `GraphError.nodeNotFound`.
-  public func updateNode(_ node: Node) throws -> Node {
-    guard nodes[node.zuid] != nil else {
-      throw GraphError.nodeNotFound(node.zuid)
-    }
-    nodes[node.zuid] = node
-    return node
-  }
-
-  /// Deletes a node and returns its before-image. Edges are kept.
-  /// - Throws: `GraphError.nodeNotFound`, or `GraphError.deleteRefused` when a
-  ///   protected edge points at the node.
-  public func deleteNode(_ zuid: ZUID) throws -> Node {
-    guard let node = nodes[zuid] else { throw GraphError.nodeNotFound(zuid) }
-    let blocked = edgeStore.values.contains {
-      $0.toZUID == zuid && protectedEdgeTypes.contains($0.type)
-    }
-    guard !blocked else { throw GraphError.deleteRefused(zuid) }
-    nodes[zuid] = nil
-    return node
-  }
-
-  // MARK: - Edges
-
-  /// Stores a new edge. Both endpoints must be stored nodes.
-  /// - Throws: `GraphError.edgeExists`, or `GraphError.endpointNotFound`.
-  public func createEdge(_ edge: Edge) throws -> Edge {
-    guard edgeStore[edge.zuid] == nil else { throw GraphError.edgeExists(edge.zuid) }
-    try requireEndpoints(edge)
-    edgeStore[edge.zuid] = edge
-    return edge
-  }
-
-  /// Replaces a stored edge. Endpoints may change, for example when an unknown
-  /// endpoint becomes known.
-  /// - Throws: `GraphError.edgeNotFound`, or `GraphError.endpointNotFound`.
-  public func updateEdge(_ edge: Edge) throws -> Edge {
-    guard edgeStore[edge.zuid] != nil else { throw GraphError.edgeNotFound(edge.zuid) }
-    try requireEndpoints(edge)
-    edgeStore[edge.zuid] = edge
-    return edge
-  }
-
-  public func getEdge(_ zuid: ZUID) -> Edge? {
-    edgeStore[zuid]
-  }
-
-  /// Deletes an edge and returns its before-image.
-  /// - Throws: `GraphError.edgeNotFound`.
-  public func deleteEdge(_ zuid: ZUID) throws -> Edge {
-    guard let edge = edgeStore[zuid] else { throw GraphError.edgeNotFound(zuid) }
-    edgeStore[zuid] = nil
-    return edge
-  }
-
-  // MARK: - Traversal and query
-
-  /// Edges touching `zuid`, filtered by type, in zuid order.
-  /// `outgoing` matches `fromZUID`, `incoming` matches `toZUID`, and
-  /// `undirected` matches either.
-  public func edges(
+  // Traversal & Query
+  func edges(
     from zuid: ZUID,
     type: String?,
     direction: Direction,
-  ) -> [Edge] {
-    edgeStore.values
-      .filter { edge in
-        guard type == nil || edge.type == type else { return false }
-        switch direction {
-        case .outgoing: return edge.fromZUID == zuid
-        case .incoming: return edge.toZUID == zuid
-        case .undirected: return edge.fromZUID == zuid || edge.toZUID == zuid
-        }
-      }
-      .sorted { $0.zuid < $1.zuid }
-  }
-
-  /// Counts edges whose `toZUID` is `zuid`, optionally filtered by type.
-  public func countEdges(to zuid: ZUID, type: String?) -> Int {
-    edgeStore.values.filter { edge in
-      edge.toZUID == zuid && (type == nil || edge.type == type)
-    }.count
-  }
-
-  /// Nodes matching the label filter, in zuid order, up to `limit`.
-  public func findNodes(labels: LabelQuery, limit: Int?) -> [Node] {
-    let found = nodes.values
-      .filter { matches($0, labels) }
-      .sorted { $0.zuid < $1.zuid }
-    return limit.map { Array(found.prefix($0)) } ?? found
-  }
-
-  /// Nodes whose `lemmas` contain every whitespace-separated token of `query`,
-  /// in zuid order, up to `limit`. Matching is exact on whole tokens. The
-  /// caller lemmatizes both the stored lemmas and the query, so this store does
-  /// not rank. See doc 07XKsd (Graph Search with Lemmas).
-  public func fullTextSearch(
+  ) async throws -> [Edge]
+  func countEdges(to zuid: ZUID, type: String?) async throws -> Int
+  /// Nodes that meet `filter`, in ascending zuid order, up to `options.limit`.
+  func findNodes(filter: any NodeFilter, options: FindNodesOptions?) async throws -> [Node]
+  func fullTextSearch(
     _ query: String,
     labels: LabelQuery,
     limit: Int,
-  ) -> [Node] {
-    let tokens = query.split(whereSeparator: \.isWhitespace).map(String.init)
-    let found = nodes.values
-      .filter { node in
-        matches(node, labels) && tokens.allSatisfy { token in
-          Self.padded(node.lemmas).contains(Self.padded(token))
-        }
-      }
-      .sorted { $0.zuid < $1.zuid }
-    return Array(found.prefix(limit))
-  }
+  ) async throws -> [Node]
 
-  // MARK: - Batch
-
-  /// Applies writes in order. If any write fails, none are kept.
-  /// - Throws: the error of the first failing write.
-  public func apply(_ batch: [GraphWrite]) throws {
-    let savedNodes = nodes
-    let savedEdges = edgeStore
-    do {
-      for write in batch {
-        switch write {
-        case let .createNode(node): _ = try createNode(node)
-        case let .updateNode(node): _ = try updateNode(node)
-        case let .createEdge(edge): _ = try createEdge(edge)
-        case let .updateEdge(edge): _ = try updateEdge(edge)
-        case let .deleteEdge(zuid): _ = try deleteEdge(zuid)
-        }
-      }
-    } catch {
-      nodes = savedNodes
-      edgeStore = savedEdges
-      throw error
-    }
-  }
-
-  // MARK: - Helpers
-
-  /// Every node and edge, read in one actor call so the pair is consistent.
-  fileprivate func contents() -> (nodes: [Node], edges: [Edge]) {
-    (Array(nodes.values), Array(edgeStore.values))
-  }
-
-  private func requireEndpoints(_ edge: Edge) throws {
-    guard nodes[edge.fromZUID] != nil else {
-      throw GraphError.endpointNotFound(edge.fromZUID)
-    }
-    guard nodes[edge.toZUID] != nil else {
-      throw GraphError.endpointNotFound(edge.toZUID)
-    }
-  }
-
-  private func matches(_ node: Node, _ query: LabelQuery) -> Bool {
-    query.all.isSubset(of: node.labels) && node.labels.isDisjoint(with: query.none)
-  }
-
-  /// Wraps text in spaces so whole-token matching works on space-padded lemmas.
-  private static func padded(_ text: String) -> String {
-    " " + text.split(whereSeparator: \.isWhitespace).joined(separator: " ") + " "
-  }
+  // Batch: all writes succeed or none do
+  func apply(_ batch: [GraphWrite]) async throws
 }
+
+/// A durable graph store. Extend this protocol to add functionality such as
+/// cipher support. It is empty for now; `Graph` holds the operations.
+public protocol GraphStore: Graph {}

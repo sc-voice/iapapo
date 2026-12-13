@@ -238,6 +238,30 @@ private func makeEdge(
   #expect(await graph.countEdges(to: a.zuid, type: nil) == 0)
 }
 
+/// A predicate matching nodes that carry `label`.
+private func labelled(_ label: String) throws -> PredicateGraph {
+  try PredicateGraph(GraphSnapshot(
+    zuid: ZUID.create(),
+    nodes: [Node(
+      zuid: ZUID.create(),
+      labels: ["Predicate.compare"],
+      summary: "",
+      lemmas: "",
+      data: ["field": .string("labels"), "op": .string("contains"), "value": .string(label)],
+    )],
+    edges: [],
+  ))
+}
+
+/// A predicate matching every node.
+private func everything() throws -> PredicateGraph {
+  try PredicateGraph(GraphSnapshot(
+    zuid: ZUID.create(),
+    nodes: [Node(zuid: ZUID.create(), labels: ["Predicate.true"], summary: "", lemmas: "", data: [:])],
+    edges: [],
+  ))
+}
+
 @Test func findNodesFiltersByLabelsAndLimits() async throws {
   let graph = InMemoryGraph()
   let person = makeNode(labels: ["Person"])
@@ -245,13 +269,9 @@ private func makeEdge(
   let place = makeNode(labels: ["Place"])
   for node in [person, contact, place] { _ = try await graph.createNode(node) }
 
-  #expect(await graph.findNodes(labels: LabelQuery(all: ["Person"]), limit: nil)
-    == [person, contact])
-  #expect(await graph.findNodes(
-    labels: LabelQuery(all: ["Person"], none: ["Contact"]),
-    limit: nil,
-  ) == [person])
-  #expect(await graph.findNodes(labels: LabelQuery(), limit: 2) == [person, contact])
+  #expect(try await graph.findNodes(filter: labelled("Person"), options: nil) == [person, contact])
+  #expect(try await graph.findNodes(filter: labelled("Contact"), options: FindNodesOptions(limit: 1)) == [contact])
+  #expect(try await graph.findNodes(filter: everything(), options: FindNodesOptions(limit: 2)) == [person, contact])
 }
 
 /// Nodes are inserted out of zuid order. `findNodes` must still return them in
@@ -265,9 +285,9 @@ private func makeEdge(
 
   for node in [third, first, second] { _ = try await graph.createNode(node) }
 
-  let all = await graph.findNodes(labels: LabelQuery(all: ["Item"]), limit: nil)
+  let all = try await graph.findNodes(filter: everything(), options: nil)
   #expect(all.map(\.zuid) == [first.zuid, second.zuid, third.zuid])
-  let limited = await graph.findNodes(labels: LabelQuery(all: ["Item"]), limit: 2)
+  let limited = try await graph.findNodes(filter: everything(), options: FindNodesOptions(limit: 2))
   #expect(limited.map(\.zuid) == [first.zuid, second.zuid])
 }
 
@@ -419,7 +439,7 @@ private func makeEdge(
   }
 }
 
-// MARK: - GraphJSON
+// MARK: - GraphSnapshot
 
 @Test func graphJSONRoundTripsThroughJSON() async throws {
   let graph = InMemoryGraph()
@@ -429,20 +449,21 @@ private func makeEdge(
   _ = try await graph.createNode(b)
   _ = try await graph.createEdge(makeEdge(type: "mother", from: a, to: b))
 
-  let json = try JSONEncoder().encode(await GraphJSON.fromGraph(graph))
-  let decoded = try JSONDecoder().decode(GraphJSON.self, from: json)
+  let json = try JSONEncoder().encode(await GraphSnapshot.fromGraph(graph))
+  let decoded = try JSONDecoder().decode(GraphSnapshot.self, from: json)
 
   let restored = try await decoded.toGraph()
-  #expect(await GraphJSON.fromGraph(restored) == decoded)
+  #expect(await GraphSnapshot.fromGraph(restored).nodes == decoded.nodes)
+  #expect(await GraphSnapshot.fromGraph(restored).edges == decoded.edges)
   #expect(await restored.getNode(a.zuid) == a)
 }
 
 /// A node with no `data` key decodes with an empty map.
 @Test func nodeWithoutDataDecodesAsEmptyMap() throws {
   let text = """
-  {"nodes":[{"zuid":"07XYzhBevNmAi0DdYDTzjL","labels":["Home"],"name":"Home","summary":"","lemmas":" home "}],"edges":[]}
+  {"zuid":"07XYzhBevNmAi0DdYDTzjL","nodes":[{"zuid":"07XYzhBevNmAi0DdYDTzjL","labels":["Home"],"name":"Home","summary":"","lemmas":" home "}],"edges":[]}
   """
-  let decoded = try GraphJSON.fromString(text)
+  let decoded = try GraphSnapshot.fromString(text)
   #expect(decoded.nodes.first?.data == [:])
 }
 
@@ -456,10 +477,10 @@ private func makeEdge(
     .deletingLastPathComponent() // VACore
     .deletingLastPathComponent() // repo root
     .appendingPathComponent("graph/samples/outline.json")
-  let original = try GraphJSON.fromString(String(contentsOf: url, encoding: .utf8))
+  let original = try GraphSnapshot.fromString(String(contentsOf: url, encoding: .utf8))
 
   let restored = try await original.toGraph()
-  let exported = await GraphJSON.fromGraph(restored)
+  let exported = await GraphSnapshot.fromGraph(restored)
 
   let originalNodes = original.nodes.sorted { $0.zuid < $1.zuid }
   #expect(exported.nodes.count == originalNodes.count)
@@ -477,7 +498,8 @@ private func makeEdge(
 @Test func toGraphRejectsDanglingEdge() async throws {
   let a = makeNode()
   let missing = makeNode()
-  let dangling = GraphJSON(
+  let dangling = GraphSnapshot(
+    zuid: testZuid,
     nodes: [a],
     edges: [makeEdge(type: "passage", from: a, to: missing)],
   )
@@ -548,20 +570,21 @@ private func makeEdge(
   _ = try await graph.createNode(b)
   _ = try await graph.createEdge(makeEdge(type: "mother", from: a, to: b))
 
-  let text = try await GraphJSON.fromGraph(graph).toString()
-  let decoded = try GraphJSON.fromString(text)
+  let text = try await GraphSnapshot.fromGraph(graph).toString()
+  let decoded = try GraphSnapshot.fromString(text)
   #expect(try decoded.toString() == text)
 
   let restored = try await decoded.toGraph()
-  #expect(await GraphJSON.fromGraph(restored) == decoded)
+  #expect(await GraphSnapshot.fromGraph(restored).nodes == decoded.nodes)
+  #expect(await GraphSnapshot.fromGraph(restored).edges == decoded.edges)
 }
 
 @Test func toStringIgnoresArrayOrder() throws {
   let a = makeNode()
   let b = makeNode()
   let edge = makeEdge(type: "passage", from: a, to: b)
-  let sorted = GraphJSON(nodes: [a, b], edges: [edge])
-  let reversed = GraphJSON(nodes: [b, a], edges: [edge])
+  let sorted = GraphSnapshot(zuid: testZuid, nodes: [a, b], edges: [edge])
+  let reversed = GraphSnapshot(zuid: testZuid, nodes: [b, a], edges: [edge])
 
   #expect(try sorted.toString() == reversed.toString())
 }
@@ -574,7 +597,7 @@ private func makeEdge(
     lemmas: "",
     data: ["contentRef": .string("a/b")],
   )
-  let text = try GraphJSON(nodes: [node], edges: []).toString()
+  let text = try GraphSnapshot(zuid: testZuid, nodes: [node], edges: []).toString()
 
   #expect(text.contains("\n  \"edges\": [],\n"))
   #expect(text.contains("\"contentRef\": \"a/b\""))
@@ -597,8 +620,8 @@ private func makeEdge(
     lemmas: "",
     data: ["a": .bool(true), "y": .string("s"), "x": .number(1)],
   )
-  let a = try GraphJSON(nodes: [first], edges: []).toString()
-  let b = try GraphJSON(nodes: [second], edges: []).toString()
+  let a = try GraphSnapshot(zuid: testZuid, nodes: [first], edges: []).toString()
+  let b = try GraphSnapshot(zuid: testZuid, nodes: [second], edges: []).toString()
 
   #expect(a == b)
   let contact = try #require(a.range(of: "\"Contact\""))
@@ -615,3 +638,6 @@ private func makeEdge(
 
 @Test(.disabled("TBD: Bulk tests"))
 func bulkTestsPlaceholder() {}
+
+/// A fixed snapshot zuid, so equal content gives equal text.
+private let testZuid = ZUID()

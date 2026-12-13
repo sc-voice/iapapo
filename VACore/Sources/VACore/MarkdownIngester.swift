@@ -29,7 +29,17 @@ public enum MarkdownIngesterError: Error, Equatable {
 ///   `Summarizer` — the YAML front matter is never summarized), and `updated`
 ///   when present.
 public struct MarkdownIngester: Sendable {
-  public init() {}
+  private let summarizer: any Summarizer
+  private let lemmatizer: Lemmatizer?
+
+  /// - Parameters:
+  ///   - summarizer: summarizes each body. The front matter is never sent.
+  ///   - lemmatizer: builds `lemmas` from the summary. Copies share one cache.
+  ///     `nil` leaves `lemmas` empty.
+  public init(summarizer: any Summarizer, lemmatizer: Lemmatizer? = nil) {
+    self.summarizer = summarizer
+    self.lemmatizer = lemmatizer
+  }
 
   /// Ingests the Markdown file at `path` into a `Node`.
   ///
@@ -45,7 +55,7 @@ public struct MarkdownIngester: Sendable {
   ///   and persists it (`saveCache()`) after a batch.
   /// - Throws: `MarkdownIngesterError` if the file cannot be read or its
   ///   front matter is unusable, or the summarizer's error.
-  public func ingest(
+  public func ingestLegacy(
     _ path: String,
     summarizer: any Summarizer,
     lemmatizer: inout Lemmatizer,
@@ -96,6 +106,201 @@ public struct MarkdownIngester: Sendable {
       lemmas: lemmas,
       data: data,
     )
+  }
+
+  /// Ingests the Markdown file at `path` into a new graph. The caller decides
+  /// how to use the graph, such as a template or a merge.
+  ///
+  /// The graph holds an `Artifact` node, a `Passage.yaml` node with the front
+  /// matter text in `data["text"]`, and a `passage` edge from the artifact to
+  /// it. `name` and `summary` are set only in their own columns. Body passages
+  /// are not produced yet. `ingestLegacy` is unchanged.
+  ///
+  /// The summarizer and lemmatizer come from `init`. Without a lemmatizer,
+  /// `lemmas` is empty.
+  ///
+  /// - Parameter path: the Markdown file to ingest.
+  /// - Returns: a new `InMemoryGraph` holding the artifact node.
+  /// - Throws: `MarkdownIngesterError`, the summarizer's error, or a
+  ///   `GraphError` if the node cannot be stored.
+  public func ingest(_ path: String) async throws -> InMemoryGraph {
+    let url = URL(fileURLWithPath: path)
+    let bytes: Data
+    do {
+      bytes = try Data(contentsOf: url)
+    } catch {
+      throw MarkdownIngesterError.unreadableFile(path)
+    }
+    let text = String(decoding: bytes, as: UTF8.self)
+    let (fields, body) = try FrontMatter.parse(text)
+    guard let zuidText = fields["zuid"], !zuidText.isEmpty else {
+      throw MarkdownIngesterError.missingField("zuid")
+    }
+    let zuid: ZUID
+    do {
+      zuid = try ZUID.fromString(zuidText)
+    } catch {
+      throw MarkdownIngesterError.invalidZUID(zuidText)
+    }
+    let contentHash = SHA256.hash(data: bytes)
+      .compactMap { String(format: "%02x", $0) }
+      .joined()
+    let stem = url.deletingPathExtension().lastPathComponent
+    // The name goes in the `name` column only. The summary goes in the
+    // `summary` column only, and is not repeated in `data`.
+    let name = heading(from: body) ?? titlePart(from: stem)
+    let summary = try await summarizer.summarize(body)
+    let lemmas = lemmatizer?.lemmatizeForSqlData(summary) ?? ""
+    let data: [String: JSONValue] = [
+      "contentRef": .string(path),
+      "contentHash": .string(contentHash),
+    ]
+    let node = Node(
+      zuid: zuid,
+      labels: ["Markdown", "Artifact"],
+      name: name,
+      summary: summary,
+      lemmas: lemmas,
+      data: data,
+    )
+    // The front matter, exactly as written between the fences, is kept whole
+    // in a `Passage.yaml` node. The artifact links to it with a `passage` edge.
+    let yaml = Node(
+      zuid: ZUID.create(),
+      labels: ["Passage.yaml"],
+      name: "\(name) YAML",
+      summary: "",
+      lemmas: "",
+      data: ["text": .array(frontMatterLines(text).map { .string($0) })],
+    )
+    let link = Edge(
+      zuid: ZUID.create(),
+      type: "passage",
+      fromZUID: zuid,
+      toZUID: yaml.zuid,
+    )
+    var writes: [GraphWrite] = [.createNode(node), .createNode(yaml), .createEdge(link)]
+    writes += try await sectionWrites(body: body, root: zuid)
+    let graph = InMemoryGraph()
+    try await graph.apply(writes)
+    return graph
+  }
+
+  /// A body block or a heading, in document order.
+  private enum Block {
+    case heading(level: Int, line: String)
+    case text([String])
+  }
+
+  /// Splits the body into headings and text blocks. A heading is an ATX line:
+  /// one to six `#`, then a space. A text block is consecutive non-heading lines
+  /// with no blank line between them. Blank lines separate blocks.
+  private func blocks(from body: String) -> [Block] {
+    var result: [Block] = []
+    var current: [String] = []
+    func flush() {
+      if !current.isEmpty {
+        result.append(.text(current))
+        current = []
+      }
+    }
+    for line in body.split(separator: "\n", omittingEmptySubsequences: false)
+      .map(String.init)
+    {
+      let trimmed = line.trimmingCharacters(in: .whitespaces)
+      if let level = headingLevel(trimmed) {
+        flush()
+        result.append(.heading(level: level, line: trimmed))
+      } else if trimmed.isEmpty {
+        flush()
+      } else {
+        current.append(line)
+      }
+    }
+    flush()
+    return result
+  }
+
+  /// The level (1 to 6) of an ATX heading line, or `nil` if it is not one.
+  private func headingLevel(_ line: String) -> Int? {
+    let hashes = line.prefix { $0 == "#" }.count
+    guard (1 ... 6).contains(hashes),
+      line.dropFirst(hashes).first == " "
+    else { return nil }
+    return hashes
+  }
+
+  /// The writes for the heading and text nodes of `body`, each linked to its
+  /// parent by a `passage` edge. A heading's parent is the nearest earlier
+  /// heading of a lower level. A text block's parent is the nearest earlier
+  /// heading, or the artifact `root` before any heading. Nodes and edges are
+  /// created in document order, so their zuids sort in that order too.
+  private func sectionWrites(body: String, root: ZUID) async throws -> [GraphWrite] {
+    var writes: [GraphWrite] = []
+    var open: [(level: Int, zuid: ZUID)] = [(level: 0, zuid: root)]
+    var counters = [Int](repeating: 0, count: 7)
+    for block in blocks(from: body) {
+      switch block {
+      case let .heading(level, line):
+        while let last = open.last, last.level >= level {
+          open.removeLast()
+        }
+        let depth = open.count
+        counters[depth] += 1
+        for deeper in (depth + 1) ... 6 {
+          counters[deeper] = 0
+        }
+        let number = counters[1 ... depth].map(String.init).joined(separator: ".")
+        let title = String(line.drop { $0 == "#" }).trimmingCharacters(in: .whitespaces)
+        let node = Node(
+          zuid: ZUID.create(),
+          labels: ["Passage.heading"],
+          name: "\(number) \(title)",
+          summary: "",
+          lemmas: "",
+          data: ["text": .array([.string(line)])],
+        )
+        writes.append(.createNode(node))
+        writes.append(.createEdge(passageEdge(from: open.last?.zuid ?? root, to: node.zuid)))
+        open.append((level: level, zuid: node.zuid))
+      case let .text(lines):
+        let node = Node(
+          zuid: ZUID.create(),
+          labels: ["Passage.text"],
+          name: "¶ \(passageName(lines.first ?? ""))",
+          summary: "",
+          lemmas: "",
+          data: ["text": .array(lines.map { .string($0) })],
+        )
+        writes.append(.createNode(node))
+        writes.append(.createEdge(passageEdge(from: open.last?.zuid ?? root, to: node.zuid)))
+      }
+    }
+    return writes
+  }
+
+  /// A text passage's display name: the first five words of its first line,
+  /// then an ellipsis when the line has more than five words.
+  private func passageName(_ firstLine: String) -> String {
+    let words = firstLine.split(whereSeparator: { $0.isWhitespace })
+    guard words.count > 5 else { return words.joined(separator: " ") }
+    return words.prefix(5).joined(separator: " ") + "…"
+  }
+
+  /// A `passage` edge from `parent` to `child`, with a new zuid.
+  private func passageEdge(from parent: ZUID, to child: ZUID) -> Edge {
+    Edge(zuid: ZUID.create(), type: "passage", fromZUID: parent, toZUID: child)
+  }
+
+  /// The lines between the front-matter fences, exactly as written. Returns
+  /// `[]` if there is no closing fence.
+  private func frontMatterLines(_ text: String) -> [String] {
+    let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
+      .map(String.init)
+    guard let close = (1 ..< lines.count).first(where: {
+      lines[$0].trimmingCharacters(in: .whitespaces) == "---"
+    }) else { return [] }
+    return Array(lines[1 ..< close])
   }
 
   /// The first `# ` heading in the body, if any.

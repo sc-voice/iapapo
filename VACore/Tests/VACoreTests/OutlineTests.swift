@@ -6,10 +6,15 @@ private func node(_ labels: Set<String> = []) -> Node {
   Node(zuid: ZUID(), labels: labels, summary: "", lemmas: "", data: [:])
 }
 
-private func link(_ graph: InMemoryGraph, from: Node, to: Node) async throws {
+private func link(
+  _ graph: InMemoryGraph,
+  from: Node,
+  to: Node,
+  type: String = "contains",
+) async throws {
   _ = try await graph.createEdge(Edge(
     zuid: ZUID(),
-    type: "contains",
+    type: type,
     fromZUID: from.zuid,
     toZUID: to.zuid,
   ))
@@ -33,7 +38,7 @@ private func paths(_ item: OutlineItem?) -> [[ZUID]] {
   try await link(graph, from: a, to: shared)
   try await link(graph, from: b, to: shared)
 
-  let tree = try await Outline.tree(root: root.zuid, edgeType: "contains", in: graph)
+  let tree = try await Outline.tree(root: root.zuid, edgeTypes: ["contains"], in: graph)
   let sharedPaths = paths(tree).filter { $0.last == shared.zuid }
   #expect(sharedPaths.count == 2)
   #expect(Set(sharedPaths).count == 2)
@@ -47,20 +52,9 @@ private func paths(_ item: OutlineItem?) -> [[ZUID]] {
   try await link(graph, from: a, to: b)
   try await link(graph, from: b, to: a)
 
-  let tree = try await Outline.tree(root: a.zuid, edgeType: "contains", in: graph)
+  let tree = try await Outline.tree(root: a.zuid, edgeTypes: ["contains"], in: graph)
   #expect(paths(tree) == [[a.zuid], [a.zuid, b.zuid]])
   #expect(tree?.children?.first?.children == nil)
-}
-
-@Test func rootsAreNodesWithNoIncomingEdge() async throws {
-  let graph = InMemoryGraph()
-  let root = node()
-  let child = node()
-  for n in [root, child] { _ = try await graph.createNode(n) }
-  try await link(graph, from: root, to: child)
-
-  let roots = try await Outline.roots(edgeType: "contains", in: graph)
-  #expect(roots.map(\.zuid) == [root.zuid])
 }
 
 @Test func homeRootIsOldestNodeWithLabel() async throws {
@@ -75,4 +69,26 @@ private func paths(_ item: OutlineItem?) -> [[ZUID]] {
   let found = try await Outline.homeRoot(label: "Home", in: graph)
   #expect(found?.zuid == oldest)
   #expect(try await Outline.homeRoot(label: "Missing", in: graph) == nil)
+}
+
+@Test func outlineFollowsPassageEdges() async throws {
+  let graph = InMemoryGraph()
+  let artifact = node(["Artifact"])
+  let heading = node(["Passage.heading"])
+  let block = node(["Passage.text"])
+  for n in [artifact, heading, block] { _ = try await graph.createNode(n) }
+  try await link(graph, from: artifact, to: heading, type: "passage")
+  try await link(graph, from: heading, to: block, type: "passage")
+
+  let tree = try await Outline.tree(root: artifact.zuid, edgeTypes: ["contains", "passage"], in: graph)
+  #expect(paths(tree) == [[artifact.zuid], [artifact.zuid, heading.zuid], [artifact.zuid, heading.zuid, block.zuid]])
+}
+
+@Test func oldestIsLowestZuid() async throws {
+  let graph = InMemoryGraph()
+  let first = node()
+  let second = node()
+  for n in [second, first] { _ = try await graph.createNode(n) }
+  #expect(try await Outline.oldest(in: graph)?.zuid == first.zuid)
+  #expect(try await Outline.oldest(in: InMemoryGraph()) == nil)
 }

@@ -28,7 +28,7 @@ The app moves from a root `TabView` to a `NavigationSplitView` (NSV) whose sideb
 
 ## Graph-based outline
 
-- **Source:** `GraphJSON.toGraph()` loads a graph such as `graph/samples/outline.json` into an `InMemoryGraph`.
+- **Source:** `GraphSnapshot.toGraph()` loads a graph such as `graph/samples/outline.json` into an `InMemoryGraph`.
 - **Projection:** the sidebar projects `contains` edges into a value tree from a root zuid. A node with several incoming `contains` edges appears under each parent, so the outline is a tree of paths. The cycle guard tracks only the current ancestor path, not every node seen, so a second parent is not suppressed. Skip a child that already appears on its own ancestor path.
 - **Root:** the root is designated by a label, not by a stored zuid. The sidebar calls `findNodes(labels: LabelQuery(all: [homeLabel]), limit: nil)` and takes the first result, which is the oldest by zuid. If none is found, the sidebar falls back to derived roots (nodes with no incoming `contains` edge).
 - **Home label:** `homeLabel` is an app setting in `UserDefaultsSettings`, default `Home`, edited in the Settings tab under Other. A blank value falls back to the default.
@@ -39,7 +39,7 @@ The app moves from a root `TabView` to a `NavigationSplitView` (NSV) whose sideb
 
 ## Open questions
 
-- Where `GraphJSON` lives on disk, and how it loads and saves.
+- Where `GraphSnapshot` lives on disk, and how it loads and saves.
 - Home's place: a sidebar item, or the default detail.
 - Mapping of tab content (Home, Developer, Model, Settings) into sidebar or detail.
 - **Slug on save:** slug is derived by `createSlug()`, not stored. `Node.encode` omits it by design, so the save path writes no slug. The graph model doc (`07XHfd`) now says slug is derived, matching the code.
@@ -47,7 +47,7 @@ The app moves from a root `TabView` to a `NavigationSplitView` (NSV) whose sideb
 
 ## Plan
 
-1. Save and load path: decide where `GraphJSON` lives on disk, then add disk load with error handling and a fallback when the file is missing or invalid.
+1. Save and load path: decide where `GraphSnapshot` lives on disk, then add disk load with error handling and a fallback when the file is missing or invalid.
 2. Ordering: state the zuid order in the `GraphStore` protocol doc, and add the compliance test.
 3. Projection: build `outline(root:)` in `VACore` with the ancestor-path cycle guard and multi-parent rule.
 4. Root lookup: resolve the root with `findNodes` on `homeLabel`, with the derived-roots fallback.
@@ -59,7 +59,7 @@ Done: the `homeLabel` setting and its Settings field.
 
 - Build for the iPad simulator.
 - Select a node in the sidebar and confirm the detail updates.
-- Save and load `GraphJSON`, then confirm the text is byte-identical.
+- Save and load `GraphSnapshot`, then confirm the text is byte-identical.
 
 ## References
 

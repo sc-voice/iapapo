@@ -67,7 +67,7 @@ private actor StubSummarizer: Summarizer {
 
   var lemmatizer = Lemmatizer(lang: "en")
   let expectedLemmas = lemmatizer.lemmatizeForSqlData("stub summary")
-  let node = try await MarkdownIngester().ingest(
+  let node = try await MarkdownIngester(summarizer: StubSummarizer()).ingestLegacy(
     path,
     summarizer: StubSummarizer(),
     lemmatizer: &lemmatizer,
@@ -99,7 +99,7 @@ private actor StubSummarizer: Summarizer {
   let stub = StubSummarizer()
 
   var lemmatizer = Lemmatizer(lang: "en")
-  _ = try await MarkdownIngester().ingest(
+  _ = try await MarkdownIngester(summarizer: StubSummarizer()).ingestLegacy(
     path,
     summarizer: stub,
     lemmatizer: &lemmatizer,
@@ -122,12 +122,12 @@ private actor StubSummarizer: Summarizer {
 
   let stub = StubSummarizer()
   var lemmatizer = Lemmatizer(lang: "en")
-  let node1 = try await MarkdownIngester().ingest(
+  let node1 = try await MarkdownIngester(summarizer: StubSummarizer()).ingestLegacy(
     path1,
     summarizer: stub,
     lemmatizer: &lemmatizer,
   )
-  let node2 = try await MarkdownIngester().ingest(
+  let node2 = try await MarkdownIngester(summarizer: StubSummarizer()).ingestLegacy(
     path2,
     summarizer: stub,
     lemmatizer: &lemmatizer,
@@ -141,7 +141,7 @@ private actor StubSummarizer: Summarizer {
   defer { removeFixture(path) }
 
   var lemmatizer = Lemmatizer(lang: "en")
-  let node = try await MarkdownIngester().ingest(
+  let node = try await MarkdownIngester(summarizer: StubSummarizer()).ingestLegacy(
     path,
     summarizer: StubSummarizer(),
     lemmatizer: &lemmatizer,
@@ -159,7 +159,7 @@ private actor StubSummarizer: Summarizer {
 
   await #expect(throws: MarkdownIngesterError.missingFrontMatter) {
     var lemmatizer = Lemmatizer(lang: "en")
-    try await MarkdownIngester().ingest(
+    try await MarkdownIngester(summarizer: StubSummarizer()).ingestLegacy(
       path,
       summarizer: StubSummarizer(),
       lemmatizer: &lemmatizer,
@@ -175,7 +175,7 @@ private actor StubSummarizer: Summarizer {
     throws: MarkdownIngesterError.malformedFrontMatter("not a pair"),
   ) {
     var lemmatizer = Lemmatizer(lang: "en")
-    try await MarkdownIngester().ingest(
+    try await MarkdownIngester(summarizer: StubSummarizer()).ingestLegacy(
       path,
       summarizer: StubSummarizer(),
       lemmatizer: &lemmatizer,
@@ -191,7 +191,7 @@ private actor StubSummarizer: Summarizer {
 
   await #expect(throws: MarkdownIngesterError.missingField("zuid")) {
     var lemmatizer = Lemmatizer(lang: "en")
-    try await MarkdownIngester().ingest(
+    try await MarkdownIngester(summarizer: StubSummarizer()).ingestLegacy(
       path,
       summarizer: StubSummarizer(),
       lemmatizer: &lemmatizer,
@@ -207,7 +207,7 @@ private actor StubSummarizer: Summarizer {
 
   await #expect(throws: MarkdownIngesterError.invalidZUID("not-a-zuid")) {
     var lemmatizer = Lemmatizer(lang: "en")
-    try await MarkdownIngester().ingest(
+    try await MarkdownIngester(summarizer: StubSummarizer()).ingestLegacy(
       path,
       summarizer: StubSummarizer(),
       lemmatizer: &lemmatizer,
@@ -220,7 +220,7 @@ private actor StubSummarizer: Summarizer {
     throws: MarkdownIngesterError.unreadableFile("/nonexistent/doc.md"),
   ) {
     var lemmatizer = Lemmatizer(lang: "en")
-    try await MarkdownIngester().ingest(
+    try await MarkdownIngester(summarizer: StubSummarizer()).ingestLegacy(
       "/nonexistent/doc.md",
       summarizer: StubSummarizer(),
       lemmatizer: &lemmatizer,
@@ -255,7 +255,7 @@ func ingestsDocWithActualSummary() async throws {
   )
 
   var lemmatizer = Lemmatizer(lang: "en")
-  let node = try await MarkdownIngester().ingest(
+  let node = try await MarkdownIngester(summarizer: StubSummarizer()).ingestLegacy(
     url.path,
     summarizer: LLMProvider.appleFoundationModels,
     lemmatizer: &lemmatizer,
@@ -348,7 +348,7 @@ private enum MockSummarizerError: Error {
   ])
 
   var lemmatizer = Lemmatizer(lang: "en")
-  let node = try await MarkdownIngester().ingest(
+  let node = try await MarkdownIngester(summarizer: StubSummarizer()).ingestLegacy(
     path,
     summarizer: summarizer,
     lemmatizer: &lemmatizer,
@@ -368,7 +368,7 @@ private enum MockSummarizerError: Error {
   ])
 
   var lemmatizer = Lemmatizer(lang: "en")
-  let node = try await MarkdownIngester().ingest(
+  let node = try await MarkdownIngester(summarizer: StubSummarizer()).ingestLegacy(
     path,
     summarizer: summarizer,
     lemmatizer: &lemmatizer,
@@ -395,7 +395,7 @@ private let zuidReferenceSummary = "ZUID is a 22-character identifier designed f
   ])
 
   var lemmatizer = Lemmatizer(lang: "en")
-  let node = try await MarkdownIngester().ingest(
+  let node = try await MarkdownIngester(summarizer: StubSummarizer()).ingestLegacy(
     url.path,
     summarizer: summarizer,
     lemmatizer: &lemmatizer,
@@ -407,4 +407,52 @@ private let zuidReferenceSummary = "ZUID is a 22-character identifier designed f
   // The slug is front matter, not summary, so its token must be absent.
   // (The doc's front matter still carries `slug`; the ingester ignores it.)
   #expect(!node.lemmas.contains("07xnjx"))
+}
+
+@Test func ingestReturnsGraphWithOneArtifactNode() async throws {
+  let path = try writeFixture()
+  defer { removeFixture(path) }
+
+  let graph = try await MarkdownIngester(summarizer: StubSummarizer()).ingest(path)
+  let json = await GraphSnapshot.fromGraph(graph)
+  #expect(json.nodes.count == 4)
+  #expect(json.edges.count == 3)
+  let artifact = try #require(json.nodes.first { $0.zuid == fixtureZuid() })
+  #expect(artifact.labels == ["Markdown", "Artifact"])
+  #expect(artifact.name == "Fixture Title")
+  #expect(artifact.summary == "stub summary")
+  #expect(artifact.lemmas == "")
+  #expect(artifact.data["name"] == nil)
+  #expect(artifact.data["summary"] == nil)
+  #expect(artifact.data["stale"] == nil)
+  #expect(artifact.data["updated"] == nil)
+}
+
+@Test func ingestAddsPassageYAMLNodeLinkedByPassageEdge() async throws {
+  let path = try writeFixture()
+  defer { removeFixture(path) }
+
+  let graph = try await MarkdownIngester(summarizer: StubSummarizer()).ingest(path)
+  let json = await GraphSnapshot.fromGraph(graph)
+  let yaml = try #require(json.nodes.first { $0.labels == ["Passage.yaml"] })
+  #expect(yaml.name == "Fixture Title YAML")
+  let edge = try #require(json.edges.first { $0.toZUID == yaml.zuid })
+  #expect(edge.type == "passage")
+  #expect(edge.fromZUID == fixtureZuid())
+  #expect(edge.toZUID == yaml.zuid)
+  #expect(yaml.data["text"] == .array([.string("zuid: \(fixtureZuid().description)"), .string("description: \"A fixture document.\""), .string("updated: 2026-12-02")]))
+}
+
+@Test func ingestWithLemmatizerFillsLemmas() async throws {
+  let path = try writeFixture()
+  defer { removeFixture(path) }
+
+  let lemmatizer = Lemmatizer(lang: "en")
+  let expected = lemmatizer.lemmatizeForSqlData("stub summary")
+  let graph = try await MarkdownIngester(
+    summarizer: StubSummarizer(),
+    lemmatizer: lemmatizer,
+  ).ingest(path)
+  let json = await GraphSnapshot.fromGraph(graph)
+  #expect(json.nodes[0].lemmas == expected)
 }

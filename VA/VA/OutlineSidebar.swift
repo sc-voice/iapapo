@@ -19,20 +19,22 @@ struct OutlineSidebar: View {
   static func load() async -> [OutlineItem] {
     guard let url = Bundle.main.url(forResource: "outline", withExtension: "json"),
           let text = try? String(contentsOf: url, encoding: .utf8),
-          let json = try? GraphJSON.fromString(text),
+          let json = try? GraphSnapshot.fromString(text),
           let graph = try? await json.toGraph() else { return [] }
 
     let label = UserDefaultsSettings().homeLabel
     let rootNodes: [Node]
     if let home = try? await Outline.homeRoot(label: label, in: graph) {
       rootNodes = [home]
+    } else if let oldest = try? await Outline.oldest(in: graph) {
+      rootNodes = [oldest]
     } else {
-      rootNodes = (try? await Outline.roots(edgeType: "contains", in: graph)) ?? []
+      rootNodes = []
     }
 
     var items: [OutlineItem] = []
     for node in rootNodes {
-      if let tree = try? await Outline.tree(root: node.zuid, edgeType: "contains", in: graph) {
+      if let tree = try? await Outline.tree(root: node.zuid, edgeTypes: ["contains", "passage"], in: graph) {
         items.append(tree)
       }
     }
