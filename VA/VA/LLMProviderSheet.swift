@@ -225,7 +225,7 @@ struct LLMProviderEditor: View {
         Text("Models (\(draft.models.count))")
       } footer: {
         Text(
-          "Fetching adds the models the server lists. Models already here keep their settings.",
+          "Fetching replaces the list with the models the server lists. Models still listed keep their settings.",
         )
       }
       Section {
@@ -289,7 +289,7 @@ struct LLMProviderEditor: View {
     onSaved()
   }
 
-  /// Fetches the server's models and adds the new ones to the draft, then
+  /// Fetches the server's models and replaces the draft's list with them, then
   /// saves.
   /// - Parameter thenDismiss: close the editor after a successful fetch.
   private func fetchModels(thenDismiss: Bool) {
@@ -302,9 +302,7 @@ struct LLMProviderEditor: View {
           baseUrl: baseUrl,
           apiKey: key,
         )
-        for model in discovered {
-          draft.addDiscoveredModel(model)
-        }
+        draft.replaceDiscoveredModels(discovered)
         persist()
         fetchState = .idle
         if thenDismiss { dismiss() }

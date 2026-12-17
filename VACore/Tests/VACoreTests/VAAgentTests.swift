@@ -1,12 +1,19 @@
 import Testing
 @testable import VACore
 
-/// Records every output event it is asked to perform.
+/// Records every output event it is asked to perform, and streams each one to
+/// `outputs` as it arrives. The stream buffers, so a test can await outputs
+/// without any timing assumption.
 private actor RecordingActor: VAActor {
-  private(set) var performed: [VAEvent] = []
+  let outputs: AsyncStream<VAEvent>
+  private let continuation: AsyncStream<VAEvent>.Continuation
+
+  init() {
+    (outputs, continuation) = AsyncStream.makeStream(of: VAEvent.self)
+  }
 
   func perform(_ event: VAEvent) {
-    performed.append(event)
+    continuation.yield(event)
   }
 }
 
@@ -97,23 +104,18 @@ private func nouns(_ events: [VAEvent]) -> [VANoun] {
   agent.send(VAEvent(action: .enable, noun: .voiceAgent))
   agent.send(.sensed(.wakeup))
   // Enable gives agentEnabled and leaves the agent idle. The wake word gives
-  // wakeWordHeard, then the acknowledgement wakeup.
-  // Bounded at 1 s, so a missing output fails here instead of waiting out the
-  // 60 s listen timeout.
-  let deadline = ContinuousClock.now.advanced(by: .seconds(1))
-  while await first.performed.count < 3 && ContinuousClock.now < deadline {
-    await Task.yield()
+  // wakeWordHeard, then the acknowledgement wakeup. Each actor's stream waits
+  // for exactly three outputs; no wall-clock deadline is involved.
+  var firstOutputs: [VAEvent] = []
+  for await event in first.outputs.prefix(3) {
+    firstOutputs.append(event)
   }
-  let firstNouns = await nouns(first.performed)
-  let secondNouns = await nouns(second.performed)
-  if firstNouns.count < 3 || secondNouns.count < 3 {
-    // Debug: which outputs arrived before the timeout, and the agent state.
-    Issue
-      .record(
-        "timed out after 1 s: first=\(firstNouns) second=\(secondNouns) state=\(agent.state)",
-      )
-    return
+  var secondOutputs: [VAEvent] = []
+  for await event in second.outputs.prefix(3) {
+    secondOutputs.append(event)
   }
+  let firstNouns = nouns(firstOutputs)
+  let secondNouns = nouns(secondOutputs)
   #expect(firstNouns == [.agentEnabled, .wakeWordHeard, .wakeup])
   #expect(secondNouns == [.agentEnabled, .wakeWordHeard, .wakeup])
   #expect(agent.state == .listening)

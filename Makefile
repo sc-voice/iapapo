@@ -16,9 +16,15 @@ build-core:
 	swift build --package-path VACore
 	$(MAKE) build-cli
 
-# Release build of the zid CLI. The binary is VACore/.build/release/zid.
+# Release builds of the zid and snapshot CLIs. The binaries are VACore/.build/release/zid and .../snapshot.
 build-cli:
 	swift build -c release --package-path VACore --product zid
+	swift build -c release --package-path VACore --product snapshot
+
+# Run the CLI test targets (zid and snapshot).
+test-cli:
+	swift test -c release --package-path VACore --filter zidTests
+	swift test -c release --package-path VACore --filter snapshotTests
 
 # Compiles an archived wake-word model (RUN=<run id>, from models/wakeword/<version>/<run id>/) into VACore's resources.
 # The output is a build artifact, kept out of git.
@@ -50,7 +56,8 @@ help:
 	@echo "IaPapo Build Targets"
 	@echo ""
 	@echo "  make build-app    Build VA app for iOS Simulator"
-	@echo "  make build-cli    Build the zid CLI (release) into VACore/.build/release/zid"
+	@echo "  make build-cli    Build the zid and snapshot CLIs (release) into VACore/.build/release/"
+	@echo "  make test-cli     Run the zid and snapshot CLI tests"
 	@echo "  make build-core   Build VACore package"
 	@echo "  make build-model  Compile the lab wake-word model into VACore resources"
 	@echo "  make clean-all    Clean everything"

@@ -70,6 +70,19 @@ import Testing
   #expect(provider.models.count == 1)
 }
 
+@Test func replacingDiscoveredModelsDropsStaleAndKeepsSettings() {
+  var provider = LLMProvider(
+    baseUrl: "http://localhost:8080/v1",
+    api: "openai-completions",
+  )
+  provider.addDiscoveredModel(DiscoveredModel(id: "old"))
+  provider.addDiscoveredModel(DiscoveredModel(id: "kept"))
+  provider.models[1].contextWindow = 131_072
+  provider.replaceDiscoveredModels([DiscoveredModel(id: "kept"), DiscoveredModel(id: "new")])
+  #expect(provider.models.map(\.id) == ["kept", "new"])
+  #expect(provider.model(id: "kept")?.contextWindow == 131_072)
+}
+
 @Test func userOverrideSurvivesRoundTrip() throws {
   var provider = LLMProvider(
     baseUrl: "http://localhost:8080/v1",

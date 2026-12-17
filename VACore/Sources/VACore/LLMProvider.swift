@@ -233,15 +233,19 @@ public struct LLMProvider: Codable, Equatable, Hashable, Sendable,
       ))
   }
 
-  /// Replaces the current models with the newly discovered ones.
+  /// Replaces the models with the discovered ones. A model still listed keeps
+  /// its saved settings; a model the server no longer lists is dropped.
+  /// - Parameter discovered: the models as listed by `/v1/models`.
   public mutating func replaceDiscoveredModels(_ discovered: [
     DiscoveredModel
   ]) {
-    models = discovered.map {
-      LLMModelDefaults.model(
-        id: $0.id, api: api, baseUrl: baseUrl, provider: id,
-        contextWindow: $0.maxModelLen,
-      )
+    let saved = models
+    models = discovered.map { found in
+      saved.first { $0.id == found.id }
+        ?? LLMModelDefaults.model(
+          id: found.id, api: api, baseUrl: baseUrl, provider: id,
+          contextWindow: found.maxModelLen,
+        )
     }
   }
 

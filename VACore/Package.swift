@@ -31,6 +31,10 @@ let package = Package(
             name: "zid",
             targets: ["zid"]
         ),
+        .executable(
+            name: "snapshot",
+            targets: ["snapshot"]
+        ),
     ],
     dependencies: [
         // Argument parsing for the zid CLI.
@@ -75,9 +79,21 @@ let package = Package(
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ]
         ),
+        // The snapshot CLI: a root command in SnapshotCLI.swift, one file per subcommand.
+        .executableTarget(
+            name: "snapshot",
+            dependencies: [
+                "VACore",
+                .product(name: "ArgumentParser", package: "swift-argument-parser"),
+            ]
+        ),
         .testTarget(
             name: "zidTests",
             dependencies: ["zid", "VACore"]
+        ),
+        .testTarget(
+            name: "snapshotTests",
+            dependencies: ["snapshot", "VACore"]
         ),
         .testTarget(
             name: "VACoreSpeechTests",
