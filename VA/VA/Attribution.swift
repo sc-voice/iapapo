@@ -53,22 +53,22 @@ struct AttributionRow: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(entry.title)
-        .font(.footnote)
+        .vaStyle(.note)
       Text("\(entry.creator) · \(entry.license)")
-        .font(.caption)
+        .vaStyle(.meta)
         .foregroundStyle(.secondary)
       if let url = URL(string: entry.source) {
         Link("Source", destination: url)
-          .font(.caption)
+          .vaStyle(.meta)
       }
       if let notice = entry.notice {
         DisclosureGroup("License text") {
           Text(notice)
-            .font(.caption2)
+            .vaStyle(.meta)
             .foregroundStyle(.secondary)
             .textSelection(.enabled)
         }
-        .font(.caption)
+        .vaStyle(.meta)
       }
     }
   }

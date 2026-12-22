@@ -25,6 +25,13 @@ public final class ChatTurn {
   /// The latest summary from a summarizing agent. Nil until `updateSummary`
   /// runs.
   public private(set) var agentSummary: String?
+  /// The reasoning accumulated from the thought stream, in order. In-turn only;
+  /// never committed to the transcript.
+  public private(set) var agentThought = ""
+
+  /// Whether the reply hit the token limit and was cut off. Set by
+  /// `markTruncated`.
+  public private(set) var truncated = false
   /// Time from creation to `finish`. Nil until the turn finishes.
   public private(set) var agentLatency: Duration?
   /// Where the turn is in its exchange. Independent of `agentSummary`.
@@ -64,6 +71,24 @@ public final class ChatTurn {
     status = .replying
   }
 
+  /// Adds a delta to the accumulated thought stream. Ignored once the turn is
+  /// finished. Does not change the turn's status: reasoning arriving is not
+  /// reply text.
+  /// - Parameter delta: the next piece of reasoning text, in order.
+  public func appendThought(_ delta: String) {
+    guard !isFinished else { return }
+    agentThought += delta
+  }
+
+  /// Replaces the accumulated thought stream. Ignored once the turn is
+  /// finished. Used to publish a thought stream accumulated elsewhere (e.g. a
+  /// shadow turn) to this turn.
+  /// - Parameter text: the complete thought stream so far.
+  public func setThought(_ text: String) {
+    guard !isFinished else { return }
+    agentThought = text
+  }
+
   /// Replaces the reply with the full text so far, for clients that stream
   /// cumulative snapshots. Ignored once the turn is finished.
   /// - Parameter text: the complete reply up to this point.
@@ -87,4 +112,25 @@ public final class ChatTurn {
     agentLatency = ContinuousClock.now - startedAt
     status = .finished
   }
+
+  /// Copies the content of `shadow` — the accumulated reply, summary, thought
+  /// stream, truncated marker, status, and latency — into this turn. Used to
+  /// publish a streamed turn that accumulated elsewhere (e.g. a shadow turn)
+  /// to the observed view in one step.
+  /// - Parameter shadow: the turn whose content is copied.
+  public func copyFrom(_ shadow: ChatTurn) {
+    agentResponse = shadow.agentResponse
+    agentSummary = shadow.agentSummary
+    agentThought = shadow.agentThought
+    truncated = shadow.truncated
+    status = shadow.status
+    agentLatency = shadow.agentLatency
+  }
+}
+
+public extension ChatTurn {
+  /// Marks the reply as truncated — the stream's finish reason was `length`.
+  /// The partial reply commits with the marker; the turn does not
+  /// auto-continue.
+  func markTruncated() { truncated = true }
 }

@@ -38,6 +38,27 @@ public enum LLMModelDefaults {
       provider: provider,
     )
   }
+
+  /// The system prompt for agent replies: how math should be written so the
+  /// renderer can display it. Shaped as a static method so a per-provider
+  /// variant can be added later without rework.
+  /// - Returns: the prompt text.
+  public static func inferenceSystemPrompt() -> String {
+    "Write display formulas between `$$ … $$` and inline spans between `$ … $`. "
+      + "Write currency plainly (`$5`), never inside math delimiters. "
+      + "Keep `$` and `$$` out of code blocks. "
+      + "Do not use `\\( … \\)` — it is not rendered."
+  }
+
+  /// The system prompt for summaries: plain prose, never math. The summary is
+  /// spoken aloud and shown beside the reply, so math notation would be noise.
+  /// Shaped as a static method like `inferenceSystemPrompt` so a per-provider
+  /// variant can be added later without rework.
+  /// - Returns: the prompt text.
+  public static func summarySystemPrompt() -> String {
+    "Summarize the user's prompt in one or two sentences. "
+      + "Use plain prose — no math notation, no LaTeX, no markdown."
+  }
 }
 
 /// A configured endpoint and the models it serves. Matches pi's
@@ -170,6 +191,21 @@ public struct LLMProvider: Codable, Equatable, Hashable, Sendable,
     return try await client.chat(messages, model: model)
   }
 
+  /// Sends the conversation, streaming events. Reasoning events are in-turn
+  /// only.
+  /// - Parameters:
+  ///   - messages: all prior turns plus the new user message, oldest first.
+  ///   - model: the model id to request.
+  ///   - sampling: how the reply is chosen.
+  /// - Returns: the stream of events.
+  public func chatStream(
+    _ messages: [LLMMessage],
+    model: String,
+    sampling: SamplingMode = .sampled,
+  ) async throws -> AsyncThrowingStream<LLMStreamEvent, Error> {
+    try await client.chatStream(messages, model: model, sampling: sampling)
+  }
+
   /// Sends one user prompt through this provider's client.
   /// - Parameters:
   ///   - prompt: the user's text, sent as the only message.
@@ -178,10 +214,13 @@ public struct LLMProvider: Codable, Equatable, Hashable, Sendable,
   public func send(
     _ prompt: String,
     model: String,
-    sampling: SamplingMode = .sampled
+    sampling: SamplingMode = .sampled,
   ) async throws -> String {
     try await client.chat(
-      [LLMMessage(role: .user, content: prompt)],
+      [
+        LLMMessage(role: .system, content: LLMModelDefaults.summarySystemPrompt()),
+        LLMMessage(role: .user, content: prompt),
+      ],
       model: model,
       sampling: sampling,
     )
@@ -190,11 +229,13 @@ public struct LLMProvider: Codable, Equatable, Hashable, Sendable,
   /// Summarizes `text` with this provider's resolved default model.
   /// - Parameter text: the text to summarize.
   /// - Returns: the summary text.
-  public func summarize(_ text: String, sampling: SamplingMode) async throws -> String {
+  public func summarize(_ text: String,
+                        sampling: SamplingMode) async throws -> String
+  {
     try await send(
       Self.summaryPrompt(for: text),
       model: resolvedDefaultModel,
-      sampling: sampling
+      sampling: sampling,
     )
   }
 
@@ -202,7 +243,8 @@ public struct LLMProvider: Codable, Equatable, Hashable, Sendable,
   /// - Parameter text: the text to summarize.
   /// - Returns: the instruction followed by the text.
   public static func summaryPrompt(for text: String) -> String {
-    "Summarize the following text in 3 simple sentences, omitting data:\n\n" + text
+    "Summarize the following text in 3 simple sentences, omitting data:\n\n" +
+      text
   }
 
   /// The client for this provider's `api`: Apple's on-device model, or an
@@ -266,10 +308,10 @@ public protocol Summarizer: Sendable {
   func summarize(_ text: String, sampling: SamplingMode) async throws -> String
 }
 
-extension Summarizer {
+public extension Summarizer {
   /// Summarizes greedily, so the same text gives the same summary for one
   /// model version.
-  public func summarize(_ text: String) async throws -> String {
+  func summarize(_ text: String) async throws -> String {
     try await summarize(text, sampling: .greedy)
   }
 }

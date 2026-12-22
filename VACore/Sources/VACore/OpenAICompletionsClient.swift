@@ -38,6 +38,8 @@ public struct OpenAICompletionsClient: LLMClient {
     let messages: [Message]
     /// Nil omits the field, so the server's default applies.
     let temperature: Double?
+    /// `true` asks the server for an SSE stream. Nil omits the field.
+    let stream: Bool?
   }
 
   /// Response body from `POST /chat/completions`. Only the fields the app
@@ -54,15 +56,13 @@ public struct OpenAICompletionsClient: LLMClient {
     let choices: [Choice]
   }
 
-  /// Sends the conversation to the server and returns the reply text.
-  /// - Parameters:
-  ///   - messages: all prior turns plus the new user message, oldest first.
-  ///   - model: model id from `GET {baseUrl}/models`.
-  /// - Returns: the assistant's reply text.
-  public func chat(_ messages: [LLMMessage],
-                   model: String,
-                   sampling: SamplingMode) async throws -> String
-  {
+  /// Builds the request for both paths. `stream` is sent only for streaming.
+  private func makeRequest(
+    _ messages: [LLMMessage],
+    model: String,
+    sampling: SamplingMode,
+    stream: Bool,
+  ) throws -> URLRequest {
     guard let base = URL(string: baseUrl), base.scheme != nil else {
       throw LLMClientError.invalidBaseURL
     }
@@ -80,12 +80,32 @@ public struct OpenAICompletionsClient: LLMClient {
         content: $0.content,
       ) },
       temperature: sampling == .greedy ? 0 : nil,
+      stream: stream ? true : nil,
     )
     let payload = try JSONEncoder().encode(body)
     request.httpBody = payload
-    let target = request.url?.absoluteString ?? ""
     VALogger.log
-      .info("POST \(target) body: \(String(decoding: payload, as: UTF8.self))")
+      .info(
+        "POST \(request.url?.absoluteString ?? "") body: \(String(decoding: payload, as: UTF8.self))",
+      )
+    return request
+  }
+
+  /// Sends the conversation to the server and returns the reply text.
+  /// - Parameters:
+  ///   - messages: all prior turns plus the new user message, oldest first.
+  ///   - model: model id from `GET {baseUrl}/models`.
+  /// - Returns: the assistant's reply text.
+  public func chat(_ messages: [LLMMessage],
+                   model: String,
+                   sampling: SamplingMode) async throws -> String
+  {
+    let request = try makeRequest(
+      messages,
+      model: model,
+      sampling: sampling,
+      stream: false,
+    )
 
     let (data, response) = try await session.data(for: request)
     if let http = response as? HTTPURLResponse,
@@ -100,5 +120,51 @@ public struct OpenAICompletionsClient: LLMClient {
     }
     VALogger.log.info("reply: \(content)")
     return content
+  }
+
+  /// Sends with `stream: true` and returns the stream of events. Reasoning
+  /// deltas are emitted before text deltas; the terminal `.done` event carries
+  /// the server's `finish_reason`.
+  /// - Parameters:
+  ///   - messages: all prior turns plus the new user message, oldest first.
+  ///   - model: model id from `GET {baseUrl}/models`.
+  /// - Returns: the stream of events.
+  public func chatStream(_ messages: [LLMMessage],
+                         model: String,
+                         sampling: SamplingMode) async throws
+    -> AsyncThrowingStream<LLMStreamEvent, Error>
+  {
+    let request = try makeRequest(
+      messages,
+      model: model,
+      sampling: sampling,
+      stream: true,
+    )
+    return AsyncThrowingStream { continuation in
+      Task {
+        do {
+          let (bytes, response) = try await session.bytes(for: request)
+          guard let http = response as? HTTPURLResponse,
+                (200 ..< 300).contains(http.statusCode)
+          else {
+            throw LLMClientError
+              .badStatus((response as? HTTPURLResponse)?.statusCode ?? 0)
+          }
+          var parser = SSEStreamParser()
+          for try await line in bytes.lines {
+            if Task.isCancelled { break }
+            for event in try parser.events(forLine: line) {
+              continuation.yield(event)
+            }
+          }
+          for event in parser.finish() {
+            continuation.yield(event)
+          }
+          continuation.finish()
+        } catch {
+          continuation.finish(throwing: error)
+        }
+      }
+    }
   }
 }

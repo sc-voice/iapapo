@@ -106,3 +106,37 @@ import Testing
   turn.updateSummary("short")
   #expect(turn.status == .thinking)
 }
+
+@MainActor
+@Test func appendThoughtAccumulatesDeltasInOrder() {
+  let turn = ChatTurn(userPrompt: "hi")
+  turn.appendThought("Let me")
+  turn.appendThought(" think")
+  turn.appendThought(".")
+  #expect(turn.agentThought == "Let me think.")
+}
+
+@MainActor
+@Test func thoughtUpdatesAreIgnoredAfterFinish() {
+  let turn = ChatTurn(userPrompt: "hi")
+  turn.appendThought("done")
+  turn.finish()
+  turn.appendThought(" late")
+  #expect(turn.agentThought == "done")
+}
+
+@MainActor
+@Test func thoughtDoesNotChangeStatus() {
+  let turn = ChatTurn(userPrompt: "hi")
+  turn.beginThinking()
+  turn.appendThought("reasoning")
+  #expect(turn.status == .thinking)
+}
+
+@MainActor
+@Test func markTruncatedSetsFlag() {
+  let turn = ChatTurn(userPrompt: "hi")
+  #expect(!turn.truncated)
+  turn.markTruncated()
+  #expect(turn.truncated)
+}

@@ -158,6 +158,22 @@ func appleSummaryOverlapsFMReference() async throws {
   #expect(overlap >= 0.5)
 }
 
+@Test func inferenceSystemPromptCarriesMathRules() {
+  let prompt = LLMModelDefaults.inferenceSystemPrompt()
+  #expect(prompt.contains("$$ … $$"))
+  #expect(prompt.contains("$ … $"))
+  #expect(prompt.contains("currency"))
+  #expect(prompt.contains("code blocks"))
+  #expect(prompt.contains("not rendered"))
+}
+
+@Test func summarySystemPromptAvoidsMath() {
+  let prompt = LLMModelDefaults.summarySystemPrompt()
+  #expect(!prompt.contains("$$"))
+  #expect(!prompt.contains("$ … $"))
+  #expect(prompt.contains("plain prose"))
+}
+
 /// Lowercased words of `text`, for overlap comparisons.
 func wordSet(_ text: String) -> Set<String> {
   Set(

@@ -18,12 +18,12 @@ struct SpeechDownloadView: View {
   var body: some View {
     VStack(spacing: 16) {
       Text("Speech model needed")
-        .font(.headline)
+        .vaStyle(.heading)
         .accessibilityAddTraits(.isHeader)
       Text(message)
         .multilineTextAlignment(.center)
       Text("Status: \(speech.modelStatus)")
-        .font(.caption.monospaced())
+        .vaStyle(.monoMeta)
         .foregroundStyle(.secondary)
       if speech.isDownloading {
         ProgressView()

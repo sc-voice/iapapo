@@ -7,7 +7,7 @@
 set -eu
 
 FILE="${SRCROOT}/VA/Version.swift"
-MARKETING="$(date +%y).$(date -v+14d +%m)"
+MARKETING="$(date -v+14d +%y.%m)"
 CURRENT=$(sed -n 's/^public let buildVersion = "\(.*\)"$/\1/p' "$FILE")
 OLD_MARKETING="${CURRENT%.*}"
 OLD_PATCH="${CURRENT##*.}"

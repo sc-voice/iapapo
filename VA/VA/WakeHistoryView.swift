@@ -56,7 +56,7 @@ struct WakeHistoryView<MicRing: View, WakeRing: View>: View {
                 Text(windowDb.map { String(format: "%.1f", $0) } ?? "—")
                   .foregroundStyle(gateOpen ? .green : .secondary)
               }
-              .font(.system(size: 25))
+              .vaStyle(.icon(25))
               .monospacedDigit()
               .foregroundStyle(.secondary)
               .opacity(1)
@@ -79,7 +79,7 @@ struct WakeHistoryView<MicRing: View, WakeRing: View>: View {
             )
             .overlay(alignment: .topLeading) {
               Text(scoreHistory.max().map { String(format: "%.2f", $0) } ?? "—")
-                .font(.system(size: 25))
+                .vaStyle(.icon(25))
                 .monospacedDigit()
                 .foregroundStyle(wakeHistory.contains(true) ? .green : .gray)
                 .opacity(1)

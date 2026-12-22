@@ -8,6 +8,9 @@
 import AVFoundation
 import SwiftUI
 import VACore
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// Root view with a Home tab and a Developer tab.
 struct ContentView: View {
@@ -311,7 +314,9 @@ struct ContentView: View {
       let raw = note
         .userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt ?? 0
       let routeReason = AVAudioSession.RouteChangeReason(rawValue: raw)
-      let reason: String = routeReason.map { String(describing: $0) } ?? "\(raw)"
+      let reason: String = routeReason.map { String(
+        describing: $0,
+      ) } ?? "\(raw)"
       log.info("route change: \(reason)")
       session.refresh()
     }
@@ -427,6 +432,12 @@ struct HomeView: View {
   static let promptIdleTime = Duration.milliseconds(500)
   /// The turn shown above the prompt. A new submit replaces it.
   @State private var currentTurn: ChatTurn?
+  /// The section the user is watching in the turn's tab view. Updates propagate
+  /// from the shadow to the observed turn only when this tab is selected.
+  @State private var observedSection: ChatTurnView.Section = .reply
+  /// The shadow turn the stream accumulates in. Copied section-by-section as
+  /// the user switches tabs, and in full at turn end. Nil when no turn is in flight.
+  @State private var shadowTurn: ChatTurn?
   /// The default provider, as chosen in Settings. Its default model is on the
   /// provider.
   @AppStorage(LLMProviderStore
@@ -444,6 +455,7 @@ struct HomeView: View {
   /// True when the last reply failed because Apple's on-device model is off, so
   /// the Settings button shows.
   @State private var offerSettings = false
+  @AppStorage(TextMetrics.zoomKey) private var zoom = 1.0
 
   /// Sends the prompt to the default provider and model as a new turn,
   /// replacing
@@ -451,6 +463,14 @@ struct HomeView: View {
   private func submitPrompt() {
     let text = promptEntry.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty else { return }
+    VALogger.resetElapsed()
+    VALogger.log.info("prompt submitted: \(text)")
+    #if canImport(UIKit)
+    VALogger.log.info("text size: \(UIApplication.shared.preferredContentSizeCategory.rawValue) body=\(TextMetrics.bodyPointSize)pt")
+    #endif
+    // The observed turn is what the view shows. Its content does not change
+    // until the turn ends: it shows the prompt and thinking placeholders, then
+    // the shadow's content is copied into it in one step.
     let turn = ChatTurn(userPrompt: text)
     currentTurn = turn
     offerSettings = false
@@ -473,26 +493,87 @@ struct HomeView: View {
       restoreAgentState(previous)
       return
     }
+    // The shadow accumulates the stream. It is unobserved by the view, so the
+    // tab view stays stable while the reply and thought stream in.
+    let shadow = ChatTurn(userPrompt: text)
+    shadowTurn = shadow
     // A separate summary provider also gets the prompt, when it differs from
     // the default.
     if let summaryProvider = providers
       .first(where: { $0.id == summaryProviderID }),
       summaryProvider.id != provider.id
     {
-      submitSummary(text, to: summaryProvider, for: turn)
+      submitSummary(text, to: summaryProvider, for: shadow, observed: turn)
     }
     let model = provider.resolvedDefaultModel
+    let sectionBinding = $observedSection
     Task {
+      var loggedThoughtDelta = false
+      var loggedReplyDelta = false
       do {
-        try await turn.updateReply(provider.send(text, model: model))
+        let stream = try await provider.chatStream(
+          [
+            LLMMessage(role: .system, content: LLMModelDefaults.inferenceSystemPrompt()),
+            LLMMessage(role: .user, content: text),
+          ],
+          model: model,
+        )
+        for try await event in stream {
+          switch event {
+          case let .reasoning(delta):
+            shadow.appendThought(delta)
+            if sectionBinding.wrappedValue == .thought { turn.appendThought(delta) }
+            if !loggedThoughtDelta {
+              VALogger.log.debug("thought delta (\(delta.count) chars) shadow=\(shadow.agentThought.count) observed=\(turn.agentThought.count)")
+              loggedThoughtDelta = true
+            }
+          case let .text(delta):
+            shadow.appendReply(delta)
+            if sectionBinding.wrappedValue == .reply { turn.appendReply(delta) }
+            if !loggedReplyDelta {
+              VALogger.log.debug("reply delta (\(delta.count) chars) shadow=\(shadow.agentResponse.count) observed=\(turn.agentResponse.count)")
+              loggedReplyDelta = true
+            }
+          case let .done(finishReason):
+            VALogger.log.info("stream done (finishReason: \(finishReason))")
+            if finishReason == "length" {
+              shadow.markTruncated()
+              if sectionBinding.wrappedValue == .reply { turn.markTruncated() }
+            }
+          }
+        }
       } catch {
-        turn.updateReply("Error: \(error.localizedDescription)")
+        let error = "Error: \(error.localizedDescription)"
+        shadow.updateReply(error)
+        if sectionBinding.wrappedValue == .reply { turn.updateReply(error) }
         if case .appleModelUnavailable? = error as? LLMClientError {
           offerSettings = true
         }
       }
-      turn.finish()
+      shadow.finish()
+      turn.copyFrom(shadow)
+      shadowTurn = nil
+      VALogger.log.info("turn copied to observed turn (reply \(turn.agentResponse.count) chars, thought \(turn.agentThought.count) chars, summary: \(turn.agentSummary == nil ? "nil" : "present"))")
       restoreAgentState(previous)
+    }
+  }
+
+  /// Copies the shadow turn's section for `section` into the observed turn, so
+  /// a tab the user just switched to shows the accumulated content.
+  /// - Parameter section: the tab now in view.
+  private func copyShadowSection(_ section: ChatTurnView.Section) {
+    guard let shadow = shadowTurn, let turn = currentTurn else { return }
+    VALogger.log.debug("copying shadow section: \(section)")
+    switch section {
+    case .you:
+      break
+    case .summary:
+      if let summary = shadow.agentSummary { turn.updateSummary(summary) }
+    case .thought:
+      turn.setThought(shadow.agentThought)
+    case .reply:
+      turn.updateReply(shadow.agentResponse)
+      if shadow.truncated { turn.markTruncated() }
     }
   }
 
@@ -507,15 +588,23 @@ struct HomeView: View {
     _ text: String,
     to provider: LLMProvider,
     for turn: ChatTurn,
+    observed: ChatTurn,
   ) {
     let model = provider.resolvedDefaultModel
+    let sectionBinding = $observedSection
     Task {
+      var loggedThoughtDelta = false
+      var loggedReplyDelta = false
       do {
         let summary = try await provider.send(text, model: model)
+        VALogger.log.info("summary arrived (\(summary.count) chars)")
         turn.updateSummary(summary)
+        if sectionBinding.wrappedValue == .summary { observed.updateSummary(summary) }
         if speakSummary { speakSummaryNow(summary) }
       } catch {
-        turn.updateSummary("Error: \(error.localizedDescription)")
+        let error = "Error: \(error.localizedDescription)"
+        turn.updateSummary(error)
+        if sectionBinding.wrappedValue == .summary { observed.updateSummary(error) }
       }
     }
   }
@@ -617,12 +706,12 @@ struct HomeView: View {
           .padding(.bottom, -20)
           .accessibilityHidden(true)
         Text(VAConfig().agentName)
-          .font(.system(size: 72, weight: .bold))
+          .vaStyle(.icon(72), weight: .bold)
           .minimumScaleFactor(0.5)
       }
       HStack(spacing: 0) {
         Image(systemName: "bubble.and.pencil")
-          .font(.title)
+          .vaStyle(.title)
           .opacity(speech.isRunning ? 1 : 0.25)
           .accessibilityHidden(true)
         AgentStateButton(
@@ -654,7 +743,7 @@ struct HomeView: View {
         if barShown, state != .inactive || barHovered {
           HStack(spacing: 0) {
             Image(systemName: "arrow.right")
-              .font(.title)
+              .vaStyle(.title)
               .foregroundStyle(.blue)
             AgentView(
               state: state,
@@ -697,7 +786,7 @@ struct HomeView: View {
               Image(systemName: "xmark.circle.fill")
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(Color.primary, Color(.systemBackground))
-                .font(.title)
+                .vaStyle(.title)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
             }
@@ -712,7 +801,7 @@ struct HomeView: View {
             )
             .lineLimit(3 ... 15)
             .textFieldStyle(.roundedBorder)
-            .font(.title3)
+            .vaStyle(.subtitle)
             .focused($promptFocused)
             // A second Enter on an empty line (text ending in two newlines)
             // submits.
@@ -736,7 +825,11 @@ struct HomeView: View {
           }
           // The latest turn, shown below the prompt.
           if let currentTurn {
-            ChatTurnView(turn: currentTurn)
+            ChatTurnView(turn: currentTurn, section: $observedSection)
+              .onChange(of: observedSection) { _, new in
+                VALogger.log.info("tab switched to \(new)")
+                copyShadowSection(new)
+              }
           }
           if offerSettings {
             Button("Open Settings") {
@@ -750,14 +843,15 @@ struct HomeView: View {
           }
           // Agent area: finalized speech, waiting to move into the prompt.
           Text(speech.pending)
-            .font(.title3)
+            .vaStyle(.subtitle)
             .foregroundStyle(.blue)
           // Apple area: the phrase still being recognized.
           Text(speech.volatile)
-            .font(.title3)
+            .vaStyle(.subtitle)
             .foregroundStyle(Color.gray.opacity(0.5))
         }
-        .frame(maxWidth: 540)
+        // The column widens with zoom, up to the detail view's width.
+        .frame(maxWidth: TextMetrics.zoomed(540, zoom))
       }
     }
     .padding()
@@ -872,7 +966,7 @@ struct AgentStateButton: View {
             ProgressView()
           } else {
             Image(systemName: icon(tick: tick))
-              .font(.title)
+              .vaStyle(.title)
               .foregroundStyle(
                 denied && state == .idle ? .red
                   : state == .inactive || denied ||
@@ -943,7 +1037,7 @@ struct AgentView: View {
               tick: tick,
               micAvailable: micAvailable,
             ))
-            .font(.title)
+            .vaStyle(.title)
             .contentTransition(.opacity)
             .rotationEffect(icon == .thinking ? spin : .zero)
             .foregroundStyle(hoveredIcon == icon ? Color.blue : Color.primary)
@@ -1100,7 +1194,7 @@ struct DeveloperView: View {
   private var logSection: some View {
     VStack(alignment: .leading) {
       Text("Event Log")
-        .font(.headline)
+        .vaStyle(.heading)
         .padding(.top)
       // Oldest entry at the top; keeps the newest entry in view at the bottom.
       ScrollViewReader { proxy in
@@ -1108,7 +1202,7 @@ struct DeveloperView: View {
           Text(
             "\(entry.sequence) \(entry.time.formatted(date: .omitted, time: .standard)) \(entry.text)",
           )
-          .font(.caption.monospaced())
+          .vaStyle(.monoMeta)
         }
         .onChange(of: log.entries.last?.id) { _, newID in
           if let newID {
@@ -1122,7 +1216,7 @@ struct DeveloperView: View {
   private var promptSection: some View {
     VStack(alignment: .leading) {
       Text("Prompt")
-        .font(.headline)
+        .vaStyle(.heading)
         .padding(.top)
       ScrollView {
         Text(prompt.isEmpty ? "—" : prompt)
@@ -1191,7 +1285,7 @@ struct DeveloperView: View {
             .frame(width: 160)
           Text(microphone
             .isOn ? String(format: "%.0f dBFS", microphone.level) : "—")
-            .font(.caption.monospaced())
+            .vaStyle(.monoMeta)
         }
       }
       LabeledContent("Audio Output") {

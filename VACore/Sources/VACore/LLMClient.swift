@@ -64,8 +64,21 @@ public protocol LLMClient: Sendable {
   func chat(
     _ messages: [LLMMessage],
     model: String,
-    sampling: SamplingMode
+    sampling: SamplingMode,
   ) async throws -> String
+
+  /// Sends the conversation, streaming events. Clients with a real streaming
+  /// path override the default (non-streaming) implementation.
+  /// - Parameters:
+  ///   - messages: all prior turns plus the new user message, oldest first.
+  ///   - model: model id from the provider's `models`.
+  ///   - sampling: how the reply is chosen.
+  /// - Returns: the stream of events.
+  func chatStream(
+    _ messages: [LLMMessage],
+    model: String,
+    sampling: SamplingMode,
+  ) async throws -> AsyncThrowingStream<LLMStreamEvent, Error>
 }
 
 /// How a model chooses its reply.
@@ -77,9 +90,44 @@ public enum SamplingMode: Sendable, Equatable {
   case sampled
 }
 
-extension LLMClient {
+public extension LLMClient {
   /// Sends with sampled output, the default for chat replies.
-  public func chat(_ messages: [LLMMessage], model: String) async throws -> String {
+  func chat(_ messages: [LLMMessage], model: String) async throws -> String {
     try await chat(messages, model: model, sampling: .sampled)
+  }
+}
+
+/// One event from a streaming `LLMClient`.
+public enum LLMStreamEvent: Sendable, Equatable {
+  /// Reasoning (thought) delta, in order. In-turn only — rendered gray and
+  /// never committed to the transcript.
+  case reasoning(String)
+  /// Reply text delta, in order.
+  case text(String)
+  /// The stream ended. `finishReason` is the server's `finish_reason`
+  /// (e.g. `"stop"`, `"length"`), or nil when the stream ended without one.
+  case done(finishReason: String?)
+}
+
+extension LLMClient {
+  /// Streams through the non-streaming path: the reply arrives as one `.text`
+  /// event and there is no reasoning. Clients with a real streaming path
+  /// override it.
+  /// - Parameters:
+  ///   - messages: all prior turns plus the new user message, oldest first.
+  ///   - model: model id from the provider's `models`.
+  ///   - sampling: how the reply is chosen.
+  /// - Returns: the stream of events.
+  public func chatStream(_ messages: [LLMMessage],
+                  model: String,
+                  sampling: SamplingMode) async throws
+    -> AsyncThrowingStream<LLMStreamEvent, Error>
+  {
+    let reply = try await chat(messages, model: model, sampling: sampling)
+    return AsyncThrowingStream { continuation in
+      continuation.yield(.text(reply))
+      continuation.yield(.done(finishReason: nil))
+      continuation.finish()
+    }
   }
 }

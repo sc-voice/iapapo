@@ -61,15 +61,15 @@ struct AudioSampleView: View {
   var body: some View {
     VStack(spacing: 16) {
       Text("Please say:")
-        .font(.headline)
+        .vaStyle(.heading)
       Text(step.text)
-        .font(.title3)
+        .vaStyle(.subtitle)
         .multilineTextAlignment(.center)
       if recording {
         LevelRing(value: Double((level + 60) / 60))
           .transition(.opacity)
         Text("Listening…")
-          .font(.caption)
+          .vaStyle(.meta)
           .foregroundStyle(.secondary)
       }
       if saved {
@@ -81,12 +81,12 @@ struct AudioSampleView: View {
       } else {
         if rejected {
           Text("Didn't catch that. Try again.")
-            .font(.caption)
+            .vaStyle(.meta)
             .foregroundStyle(.orange)
         }
         if isNoisy {
           Text("It is too noisy in here.")
-            .font(.caption)
+            .vaStyle(.meta)
             .foregroundStyle(.orange)
         }
         Button("Start", action: start)

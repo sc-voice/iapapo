@@ -34,7 +34,7 @@ struct LLMProviderSheet: View {
             VStack(alignment: .leading) {
               Text(provider.displayName)
               Text("\(provider.baseUrl) · \(provider.models.count) models")
-                .font(.caption)
+                .vaStyle(.meta)
                 .foregroundStyle(.secondary)
             }
           }
@@ -188,7 +188,7 @@ struct LLMProviderEditor: View {
             showKey.toggle()
           } label: {
             Image(systemName: showKey ? "eye.slash" : "eye")
-              .font(.title3)
+              .vaStyle(.subtitle)
               .frame(minWidth: 44, minHeight: 44)
               .contentShape(Rectangle())
           }
@@ -212,7 +212,7 @@ struct LLMProviderEditor: View {
         .disabled(!baseURLIsValid || fetchState == .fetching)
         if case let .failed(message) = fetchState {
           Text(message)
-            .font(.footnote)
+            .vaStyle(.note)
             .foregroundStyle(.red)
         }
         ForEach(draft.models, id: \.id) { model in
@@ -237,7 +237,7 @@ struct LLMProviderEditor: View {
         .disabled(testing)
         if let testResult {
           Text(testResult)
-            .font(.footnote)
+            .vaStyle(.note)
             .textSelection(.enabled)
         }
       } header: {

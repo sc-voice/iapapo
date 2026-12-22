@@ -113,7 +113,7 @@ private struct MicMonitorView: View {
       .overlay {
         Button(action: onMicTap) {
           Image(systemName: "mic.fill")
-            .font(.title)
+            .vaStyle(.title)
         }
         .accessibilityLabel(
           microphoneOn ? "Microphone is on" : "Turn on microphone",
@@ -127,11 +127,11 @@ private struct MicMonitorView: View {
       Text(microphoneOn
         ? "Please say: \"IaPapo\""
         : "Turn on the microphone")
-        .font(.headline)
+        .vaStyle(.heading)
       Text(microphoneOn
         ? "I-AH-PAH-POH"
         : "The microphone is off.")
-        .font(.body)
+        .vaStyle(.content)
         .foregroundStyle(.secondary)
         .multilineTextAlignment(.center)
       WakeHistoryView(
@@ -336,11 +336,11 @@ struct TrainingWizard: View {
       let current = min(index + 1, total)
       HStack {
         Text("Wake-Word")
-          .font(.headline)
+          .vaStyle(.heading)
           .accessibilityAddTraits(.isHeader)
         Spacer()
         Text("\(current)/\(total)")
-          .font(.subheadline)
+          .vaStyle(.subtitle)
           .monospacedDigit()
           .foregroundStyle(.secondary)
         Spacer()

@@ -9,6 +9,7 @@ struct OutlineSidebar: View {
   var body: some View {
     List(roots, children: \.children) { item in
       Text(item.node.name.isEmpty ? "\(item.node.zuid)" : item.node.name)
+        .vaStyle(.content)
     }
     .navigationTitle("Outline")
     .task { roots = await OutlineSidebar.load() }

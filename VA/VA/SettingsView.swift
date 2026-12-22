@@ -156,7 +156,7 @@ struct SettingsView: View {
                     Text(
                       "No providers yet. A provider is a server, such as oMLX or LM Studio, and the models it serves.",
                     )
-                    .font(.footnote)
+                    .vaStyle(.note)
                     .foregroundStyle(.secondary)
                     Button("Add provider") {
                       showingProviders = true
@@ -189,7 +189,7 @@ struct SettingsView: View {
                   if currentProvider?.models.isEmpty ?? true {
                     VStack(alignment: .leading, spacing: vstackSpacing) {
                       Text("Fetch models in the provider to choose a default.")
-                        .font(.footnote)
+                        .vaStyle(.note)
                         .foregroundStyle(.secondary)
                     } // VStack
                     .padding(.leading, vstackLPadding)
@@ -235,7 +235,7 @@ struct SettingsView: View {
                   Text(
                     "Listening returns to idle after this long without a signal above the wake margin.",
                   )
-                  .font(.footnote)
+                  .vaStyle(.note)
                   .foregroundStyle(.secondary)
                 } // VStack
                 .padding(.leading, vstackLPadding)
@@ -254,7 +254,7 @@ struct SettingsView: View {
                   Text(
                     "The window level must rise this far above the ambient floor to open the wake gate.",
                   )
-                  .font(.footnote)
+                  .vaStyle(.note)
                   .foregroundStyle(.secondary)
                   Toggle("Show mic level ring", isOn: $showMicLevel)
                   Toggle("Enable wake word", isOn: $enableWakeWord)
@@ -303,7 +303,7 @@ struct SettingsView: View {
                   Text(
                     "The outline's home node is the oldest node carrying this label. Blank uses Home.",
                   )
-                  .font(.footnote)
+                  .vaStyle(.note)
                   .foregroundStyle(.secondary)
                 } // VStack
                 .padding(.leading, vstackLPadding)

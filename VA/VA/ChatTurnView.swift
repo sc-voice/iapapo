@@ -2,113 +2,165 @@ import MarkdownUI
 import SwiftUI
 import VACore
 
-/// Shows one chat turn as three fields: the user's prompt, the agent's summary,
-/// and the agent's reply. Each field toggles on tap between one truncated
-/// line and its full text. The summary field appears only once a summary
-/// exists,
-/// and starts expanded.
+/// Shows one chat turn as four sections behind an icon tab bar: the user's
+/// prompt, the agent's summary, the thought stream, and the agent's reply.
+/// The turn opens on the reply — the agent's response is the centerpiece — and
+/// the reply tab shows `Thinking…` while the turn is in flight. The reply and
+/// summary tabs auto-select when a response arrives; the user owns the
+/// selection after that, and can always show the Thought tab. Errors land on
+/// the reply tab. Text is selectable and copyable; display formulas render as
+/// SwiftMath blocks.
 struct ChatTurnView: View {
   let turn: ChatTurn
-  @State private var promptExpanded = false
-  @State private var replyExpanded = false
-  @State private var summaryExpanded = true
+  @Binding var section: Section
+  #if canImport(UIKit)
+  // Read the environment so the whole turn re-renders when the text size changes.
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  #endif
+
+  @AppStorage(TextMetrics.zoomKey) private var zoom = 1.0
+
+  /// The body size after zoom. Reading it in `body` makes the turn re-render
+  /// when the system or zoom size changes.
+  private var proseSize: CGFloat {
+    TextMetrics.zoomed(TextMetrics.bodyPointSize, zoom)
+  }
+
+  enum Section: Hashable, CaseIterable {
+    case you
+    case summary
+    case thought
+    case reply
+
+    var icon: String {
+      switch self {
+      case .you: "person.fill.questionmark"
+      case .summary: "text.line.3.summary"
+      case .thought: "ellipsis.bubble"
+      case .reply: "text.document.fill"
+      }
+    }
+
+    var label: String {
+      switch self {
+      case .you: "You"
+      case .summary: "Summary"
+      case .thought: "Thought"
+      case .reply: "Agent"
+      }
+    }
+  }
 
   /// Share of the container's height the turn may use before it scrolls.
   static let maxHeightFraction = 0.6
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 8) {
-        ChatFieldView(
-          label: "You",
-          text: turn.userPrompt,
-          expanded: $promptExpanded,
-        )
-        if let summary = turn.agentSummary {
-          ChatFieldView(
-            label: "Summary",
-            text: summary,
-            expanded: $summaryExpanded,
-          )
-        }
-        ChatFieldView(
-          label: "Agent",
-          text: turn.agentResponse,
-          expanded: $replyExpanded,
-          rich: true,
-        )
+    #if canImport(UIKit)
+    _ = dynamicTypeSize
+    #endif
+    return TabView(selection: Binding(
+      get: { section },
+      set: { new in
+        VALogger.log.info("DEBUG tab selection set to \(new)")
+        section = new
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
+    )) {
+      youTab
+        .tabItem { Label(Section.you.label, systemImage: Section.you.icon) }
+        .tag(Section.you)
+      summaryTab
+        .tabItem { Label(Section.summary.label, systemImage: Section.summary.icon) }
+        .tag(Section.summary)
+      thoughtTab
+        .tabItem { Label(Section.thought.label, systemImage: Section.thought.icon) }
+        .tag(Section.thought)
+      replyTab
+        .tabItem { Label(Section.reply.label, systemImage: Section.reply.icon) }
+        .tag(Section.reply)
     }
+    .labelStyle(.iconOnly)
+    // Keep the scroll bar visible when the tab content scrolls, rather than
+    // letting it fade with the system's "when scrolling" default.
+    .scrollIndicators(.visible)
     .containerRelativeFrame(.vertical) { height, _ in
       height * Self.maxHeightFraction
     }
-  }
-}
-
-/// One labeled field that toggles between a single truncated line and full
-/// text.
-/// With `rich`, the text is Markdown on the compact line, and expands to
-/// Markdown
-/// prose with each `$$…$$` formula rendered by SwiftMath.
-private struct ChatFieldView: View {
-  let label: String
-  let text: String
-  @Binding var expanded: Bool
-  var rich = false
-
-  var body: some View {
-    Button {
-      expanded.toggle()
-    } label: {
-      VStack(alignment: .leading, spacing: 2) {
-        Text(label)
-          .font(.caption)
-          .foregroundStyle(.secondary)
-        content
-          .font(.body.monospaced())
-      }
+    .onChange(of: turn.status) { _, new in
+      if new == .replying { section = .reply }
     }
-    .buttonStyle(.plain)
+    .onChange(of: turn.agentSummary) { old, new in
+      if old == nil, new != nil { section = .summary }
+    }
   }
 
-  @ViewBuilder private var content: some View {
-    if rich, expanded {
-      VStack(alignment: .leading, spacing: 6) {
-        ForEach(Array(replyParts(text).enumerated()), id: \.offset) { _, part in
-          switch part {
-          case let .prose(prose):
-            Markdown(InlineLatex.convert(prose))
-              .markdownTextStyle { FontFamilyVariant(.monospaced) }
-          case let .math(latex):
-            MathBlockView(latex: latex)
+  private var youTab: some View {
+    ScrollView {
+          Text(turn.userPrompt)
+            .vaStyle(.content)
+            .textSelection(.enabled)
+            .padding()
+      }
+  }
+
+  private var summaryTab: some View {
+    ScrollView {
+          Text(turn.agentSummary ?? "No summary yet.")
+            .vaStyle(.content)
+            .foregroundStyle(turn.agentSummary == nil ? .secondary : .primary)
+            .textSelection(.enabled)
+            .padding()
+      }
+  }
+
+  private var thoughtTab: some View {
+    ScrollView {
+          Text(turn.agentThought.isEmpty ? "No thought yet." : turn.agentThought)
+            .vaStyle(.content)
+            .foregroundStyle(.secondary)
+            .textSelection(.enabled)
+            .padding()
+      }
+  }
+
+  private var replyTab: some View {
+    ScrollView {
+          if turn.status == .thinking, turn.agentResponse.isEmpty {
+            Text("Thinking…")
+              .vaStyle(.content)
+              .foregroundStyle(.secondary)
+              .textSelection(.enabled)
+              .padding()
+          } else if turn.agentResponse.hasPrefix("Error:") {
+            Text(turn.agentResponse)
+              .vaStyle(.content)
+              .foregroundStyle(.secondary)
+              .textSelection(.enabled)
+              .padding()
+          } else {
+            VStack(alignment: .leading, spacing: 6) {
+              ForEach(Array(replyParts(turn.agentResponse).enumerated()), id: \.offset) { _, part in
+                switch part {
+                case let .prose(prose):
+                  Markdown(InlineLatex.convert(prose))
+                    .markdownTextStyle {
+                      FontSize(proseSize)
+                    }
+                    .id(proseSize)
+                case let .math(latex):
+                  MathBlockView(latex: latex)
+                }
+              }
+              if turn.truncated {
+                Text("Truncated — the reply hit the token limit.")
+                  .vaStyle(.meta)
+                  .foregroundStyle(.secondary)
+                  .textSelection(.enabled)
+              }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .textSelection(.enabled)
+            .padding()
           }
         }
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
-    } else if rich {
-      Text(markdown(InlineLatex.convert(text)))
-        .lineLimit(1)
-        .truncationMode(.tail)
-        .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    } else {
-      Text(text)
-        .lineLimit(expanded ? nil : 1)
-        .truncationMode(.tail)
-        .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-  }
-
-  /// Inline Markdown with line breaks kept. Falls back to plain text if parsing
-  /// fails.
-  private func markdown(_ source: String) -> AttributedString {
-    let options = AttributedString
-      .MarkdownParsingOptions(
-        interpretedSyntax: .inlineOnlyPreservingWhitespace,
-      )
-    return (try? AttributedString(markdown: source, options: options)) ??
-      AttributedString(source)
   }
 }
