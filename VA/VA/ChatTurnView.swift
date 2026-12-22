@@ -27,15 +27,13 @@ struct ChatTurnView: View {
   }
 
   enum Section: Hashable, CaseIterable {
-    case you
-    case summary
+    case prompt
     case thought
     case reply
 
     var icon: String {
       switch self {
-      case .you: "person.fill.questionmark"
-      case .summary: "text.line.3.summary"
+      case .prompt: "person.bubble.fill"
       case .thought: "ellipsis.bubble"
       case .reply: "text.document.fill"
       }
@@ -43,8 +41,7 @@ struct ChatTurnView: View {
 
     var label: String {
       switch self {
-      case .you: "You"
-      case .summary: "Summary"
+      case .prompt: "Prompt"
       case .thought: "Thought"
       case .reply: "Agent"
       }
@@ -65,12 +62,9 @@ struct ChatTurnView: View {
         section = new
       }
     )) {
-      youTab
-        .tabItem { Label(Section.you.label, systemImage: Section.you.icon) }
-        .tag(Section.you)
-      summaryTab
-        .tabItem { Label(Section.summary.label, systemImage: Section.summary.icon) }
-        .tag(Section.summary)
+      promptTab
+        .tabItem { Label(Section.prompt.label, systemImage: Section.prompt.icon) }
+        .tag(Section.prompt)
       thoughtTab
         .tabItem { Label(Section.thought.label, systemImage: Section.thought.icon) }
         .tag(Section.thought)
@@ -85,41 +79,73 @@ struct ChatTurnView: View {
     .containerRelativeFrame(.vertical) { height, _ in
       height * Self.maxHeightFraction
     }
-    .onChange(of: turn.status) { _, new in
-      if new == .replying { section = .reply }
-    }
-    .onChange(of: turn.agentSummary) { old, new in
-      if old == nil, new != nil { section = .summary }
-    }
   }
 
-  private var youTab: some View {
+  /// The prompt, with the summary below it. Both are flush left.
+  private var promptTab: some View {
     ScrollView {
-          Text(turn.userPrompt)
+      VStack(alignment: .leading, spacing: TextMetrics.zoomed(12, zoom)) {
+        Text(turn.userPrompt)
+          .vaStyle(.content)
+          .textSelection(.enabled)
+        summaryText
+        if !turn.agentResponse.isEmpty {
+          Button {
+            section = .reply
+          } label: {
+            Label("Agent", systemImage: Section.reply.icon)
+          }
+          .buttonStyle(.bordered)
+        }
+        // The thought tail shows only until the reply button appears.
+        if !turn.agentThought.isEmpty, turn.agentResponse.isEmpty {
+          Text(thoughtTail)
             .vaStyle(.content)
+            .foregroundStyle(.secondary)
+            .opacity(0.5)
             .textSelection(.enabled)
-            .padding()
+        }
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding()
+    }
   }
 
-  private var summaryTab: some View {
-    ScrollView {
-          Text(turn.agentSummary ?? "No summary yet.")
-            .vaStyle(.content)
-            .foregroundStyle(turn.agentSummary == nil ? .secondary : .primary)
-            .textSelection(.enabled)
-            .padding()
-      }
+  /// The last 100 characters of the thought, with an ellipsis when cut.
+  private var thoughtTail: String {
+    let thought = turn.agentThought
+    guard thought.count > 100 else { return thought }
+    return "…" + thought.suffix(100)
   }
 
+  /// The agent's summary, or a placeholder until it arrives.
+  private var summaryText: some View {
+    Text(turn.agentSummary ?? "No summary yet.")
+      .vaStyle(.content)
+      .foregroundStyle(turn.agentSummary == nil ? .secondary : .primary)
+      .textSelection(.enabled)
+  }
+
+  /// The thought. Each change scrolls a marker at the end into view, so the
+  /// newest text stays visible as it streams.
   private var thoughtTab: some View {
-    ScrollView {
+    ScrollViewReader { proxy in
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
           Text(turn.agentThought.isEmpty ? "No thought yet." : turn.agentThought)
             .vaStyle(.content)
             .foregroundStyle(.secondary)
             .textSelection(.enabled)
-            .padding()
+          Color.clear
+            .frame(height: 1)
+            .id("thoughtEnd")
+        }
+        .padding()
       }
+      .onChange(of: turn.agentThought) { _, _ in
+        proxy.scrollTo("thoughtEnd", anchor: .bottom)
+      }
+    }
   }
 
   private var replyTab: some View {
@@ -137,7 +163,7 @@ struct ChatTurnView: View {
               .textSelection(.enabled)
               .padding()
           } else {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: TextMetrics.zoomed(6, zoom)) {
               ForEach(Array(replyParts(turn.agentResponse).enumerated()), id: \.offset) { _, part in
                 switch part {
                 case let .prose(prose):
@@ -162,5 +188,6 @@ struct ChatTurnView: View {
             .padding()
           }
         }
+      .scrollIndicators(.visible)
   }
 }

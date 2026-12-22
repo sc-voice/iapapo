@@ -473,6 +473,8 @@ struct HomeView: View {
     // the shadow's content is copied into it in one step.
     let turn = ChatTurn(userPrompt: text)
     currentTurn = turn
+    // A new prompt always opens on the Prompt tab.
+    observedSection = .prompt
     offerSettings = false
     promptEntry = ""
     turn.beginThinking()
@@ -506,7 +508,6 @@ struct HomeView: View {
       submitSummary(text, to: summaryProvider, for: shadow, observed: turn)
     }
     let model = provider.resolvedDefaultModel
-    let sectionBinding = $observedSection
     Task {
       var loggedThoughtDelta = false
       var loggedReplyDelta = false
@@ -522,14 +523,14 @@ struct HomeView: View {
           switch event {
           case let .reasoning(delta):
             shadow.appendThought(delta)
-            if sectionBinding.wrappedValue == .thought { turn.appendThought(delta) }
+            turn.appendThought(delta)
             if !loggedThoughtDelta {
               VALogger.log.debug("thought delta (\(delta.count) chars) shadow=\(shadow.agentThought.count) observed=\(turn.agentThought.count)")
               loggedThoughtDelta = true
             }
           case let .text(delta):
             shadow.appendReply(delta)
-            if sectionBinding.wrappedValue == .reply { turn.appendReply(delta) }
+            turn.appendReply(delta)
             if !loggedReplyDelta {
               VALogger.log.debug("reply delta (\(delta.count) chars) shadow=\(shadow.agentResponse.count) observed=\(turn.agentResponse.count)")
               loggedReplyDelta = true
@@ -538,14 +539,14 @@ struct HomeView: View {
             VALogger.log.info("stream done (finishReason: \(finishReason))")
             if finishReason == "length" {
               shadow.markTruncated()
-              if sectionBinding.wrappedValue == .reply { turn.markTruncated() }
+              turn.markTruncated()
             }
           }
         }
       } catch {
         let error = "Error: \(error.localizedDescription)"
         shadow.updateReply(error)
-        if sectionBinding.wrappedValue == .reply { turn.updateReply(error) }
+        turn.updateReply(error)
         if case .appleModelUnavailable? = error as? LLMClientError {
           offerSettings = true
         }
@@ -565,10 +566,8 @@ struct HomeView: View {
     guard let shadow = shadowTurn, let turn = currentTurn else { return }
     VALogger.log.debug("copying shadow section: \(section)")
     switch section {
-    case .you:
+    case .prompt:
       break
-    case .summary:
-      if let summary = shadow.agentSummary { turn.updateSummary(summary) }
     case .thought:
       turn.setThought(shadow.agentThought)
     case .reply:
@@ -591,7 +590,6 @@ struct HomeView: View {
     observed: ChatTurn,
   ) {
     let model = provider.resolvedDefaultModel
-    let sectionBinding = $observedSection
     Task {
       var loggedThoughtDelta = false
       var loggedReplyDelta = false
@@ -599,12 +597,13 @@ struct HomeView: View {
         let summary = try await provider.send(text, model: model)
         VALogger.log.info("summary arrived (\(summary.count) chars)")
         turn.updateSummary(summary)
-        if sectionBinding.wrappedValue == .summary { observed.updateSummary(summary) }
+        // The summary shows in the Prompt tab too, so it always goes to the visible turn.
+        observed.updateSummary(summary)
         if speakSummary { speakSummaryNow(summary) }
       } catch {
         let error = "Error: \(error.localizedDescription)"
         turn.updateSummary(error)
-        if sectionBinding.wrappedValue == .summary { observed.updateSummary(error) }
+        observed.updateSummary(error)
       }
     }
   }
