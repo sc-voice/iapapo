@@ -1,22 +1,19 @@
 import Compression
 import CryptoKit
 import Foundation
-#if canImport(Darwin)
-import Darwin
-#endif
 
 /// Errors thrown by `Snapshot`. Each case has a human-readable description.
 public enum SnapshotError: Error, Equatable, CustomStringConvertible {
   case notInitialized
   case nothingToCommit
-  case hostNotRepository
-  case hostNotClean
+  case unableToProcessGitRepository(String)
+  case hostNotClean(String)
   case hostNotOnBranch
   case hostNotConfigured
   case identityMismatch
   case branchMismatch
-  case rootNotEmpty
-  case rootOverlapsHost
+  case rootNotEmpty(String)
+  case rootOverlapsHost(String)
   case unsupportedFileType(String)
   case fileChangedDuringRead(String)
   case unreadableFile(String)
@@ -25,6 +22,7 @@ public enum SnapshotError: Error, Equatable, CustomStringConvertible {
   case gitCommandFailed(String)
   case snapshotNotClean
   case mergeInProgress
+  case headMismatch
   case outsideEdit(String)
   case rollbackFailed(paths: [String], cause: String? = nil)
 
@@ -32,14 +30,14 @@ public enum SnapshotError: Error, Equatable, CustomStringConvertible {
     switch self {
     case .notInitialized: "No snapshot here. Run initialize(host:) first."
     case .nothingToCommit: "Nothing to commit: the folder matches HEAD."
-    case .hostNotRepository: "The host is not a git repository."
-    case .hostNotClean: "The host has uncommitted or untracked changes, or an operation in progress."
+    case .unableToProcessGitRepository(let reason): "Unable to process git repository. \(reason)"
+    case .hostNotClean(let reason): "The host has uncommitted or untracked changes, or an operation in progress. \(reason)"
     case .hostNotOnBranch: "The host is not on a named branch (detached HEAD)."
     case .hostNotConfigured: "The host has no configured identity (user.name/user.email)."
     case .identityMismatch: "The host's identity differs from the snapshot's author."
     case .branchMismatch: "The host's branch differs from the snapshot's recorded branch."
-    case .rootNotEmpty: "The snapshot folder must be absent or empty."
-    case .rootOverlapsHost: "The snapshot folder must not overlap the host repository."
+    case .rootNotEmpty(let reason): "The snapshot folder must be absent or empty. \(reason)"
+    case .rootOverlapsHost(let reason): "The snapshot folder must not overlap the host repository. \(reason)"
     case .unsupportedFileType(let path): "Unsupported file type: \(path)"
     case .fileChangedDuringRead(let path): "File changed while it was read: \(path)"
     case .unreadableFile(let path): "Cannot read file: \(path)"
@@ -48,6 +46,7 @@ public enum SnapshotError: Error, Equatable, CustomStringConvertible {
     case .gitCommandFailed(let message): "git failed: \(message)"
     case .snapshotNotClean: "The snapshot has uncommitted changes. Commit or discard them, then rerun merge-back."
     case .mergeInProgress: "A merge-back is already running. Remove .snapshot/merge.lock after confirming no run is active."
+  case .headMismatch: "The snapshot's HEAD does not match the expected commit ID."
     case .outsideEdit(let path): "The host was edited during the merge: \(path)"
     case .rollbackFailed(let paths, let cause):
       "Rollback failed; manual cleanup needed for: \(paths.joined(separator: ", "))"
@@ -353,176 +352,6 @@ func parseCommit(id: String, content: Data) throws -> CommitRecord {
     id: id, tree: tree, parent: parent, author: author,
     date: Date(timeIntervalSince1970: TimeInterval(seconds)), message: message)
 }
-
-#if os(macOS)
-
-/// Holds a child process's stderr, filled by a background queue.
-private final class GitStderr: @unchecked Sendable {
-  private let lock = NSLock()
-  private var data = Data()
-  func set(_ value: Data) { lock.lock(); data = value; lock.unlock() }
-  func get() -> Data { lock.lock(); defer { lock.unlock() }; return data }
-}
-
-/// Runs git as a subprocess. git is never linked; the host is only read.
-enum Git {
-  /// Runs `git -C dir args` and returns stdout. Throws `gitCommandFailed` with git's stderr.
-  static func run(_ args: [String], in dir: URL) throws -> String {
-    let (output, code, stderr) = try runProcess(args, in: dir)
-    guard code == 0 else {
-      throw SnapshotError.gitCommandFailed(stderr)
-    }
-    return output
-  }
-
-  /// Runs `git -C dir args` and returns the output, exit code and stderr even when
-  /// git exits non-zero. Used for `git merge-file`, which exits with the conflict
-  /// count (0 = clean) when it leaves conflicts; the caller checks the exit code.
-  static func runToleratingNonZeroExit(_ args: [String], in dir: URL) throws -> (output: String, code: Int32, stderr: String) {
-    let (output, code, stderr) = try runProcess(args, in: dir)
-    return (output, code, stderr)
-  }
-
-  private static func runProcess(_ args: [String], in dir: URL) throws -> (output: String, code: Int32, stderr: String) {
-    let process = Process()
-    process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-    process.arguments = ["git", "-C", dir.path] + args
-    let stdout = Pipe()
-    let stderrPipe = Pipe()
-    process.standardOutput = stdout
-    process.standardError = stderrPipe
-    do {
-      try process.run()
-    } catch {
-      throw SnapshotError.gitCommandFailed("cannot start git: \(error.localizedDescription)")
-    }
-    // Close the parent's copies of the child's ends, so reads see EOF when git exits.
-    try? stdout.fileHandleForWriting.close()
-    try? stderrPipe.fileHandleForWriting.close()
-    // Drain stderr concurrently so git never blocks on a full pipe.
-    let stderrFD = stderrPipe.fileHandleForReading.fileDescriptor
-    let errorsBox = GitStderr()
-    let stderrQueue = DispatchQueue(label: "snapshot.git-stderr")
-    stderrQueue.async {
-      var chunks = Data()
-      var buffer = [UInt8](repeating: 0, count: 1 << 16)
-      while true {
-        let count = Darwin.read(stderrFD, &buffer, buffer.count)
-        if count <= 0 { break }
-        chunks.append(contentsOf: buffer[0..<count])
-      }
-      errorsBox.set(chunks)
-    }
-    let output = stdout.fileHandleForReading.readDataToEndOfFile()
-    stderrQueue.sync { }
-    process.waitUntilExit()
-    let stderrMessage = String(decoding: errorsBox.get(), as: UTF8.self)
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-    return (String(decoding: output, as: UTF8.self), process.terminationStatus, stderrMessage)
-  }
-}
-
-/// A long-running `git cat-file --batch` on the host. Reads objects only.
-final class CatFileBatch {
-  private let process = Process()
-  private let input = Pipe()
-  private let output = Pipe()
-  private var buffer: [UInt8] = []
-  private var position = 0
-
-  init(host: URL) throws {
-    process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-    process.arguments = ["git", "-C", host.path, "cat-file", "--batch"]
-    process.standardInput = input
-    process.standardOutput = output
-    process.standardError = FileHandle.nullDevice
-    do {
-      try process.run()
-    } catch {
-      throw SnapshotError.gitCommandFailed("cannot start git: \(error.localizedDescription)")
-    }
-    try? input.fileHandleForReading.close()
-    try? output.fileHandleForWriting.close()
-  }
-
-  /// Reads one object by ID. It must be of `kind`.
-  func read(_ id: String, kind: String) throws -> Data {
-    try input.fileHandleForWriting.write(contentsOf: Data("\(id)\n".utf8))
-    let header = try readLine().split(separator: " ")
-    guard header.count == 3, header[0] == id, header[1] == kind, let size = Int(header[2]) else {
-      throw SnapshotError.gitCommandFailed("git cat-file could not read \(id) as \(kind)")
-    }
-    let content = try readBytes(size)
-    _ = try readBytes(1)
-    return content
-  }
-
-  /// Ends the batch and waits for git to exit.
-  func close() {
-    try? input.fileHandleForWriting.close()
-    process.waitUntilExit()
-  }
-
-  private func readLine() throws -> String {
-    while true {
-      if let end = buffer[position...].firstIndex(of: 0x0A) {
-        let line = String(decoding: buffer[position..<end], as: UTF8.self)
-        position = end + 1
-        return line
-      }
-      try fill()
-    }
-  }
-
-  private func readBytes(_ count: Int) throws -> Data {
-    while buffer.count - position < count { try fill() }
-    let data = Data(buffer[position..<(position + count)])
-    position += count
-    if position > 1 << 20 {
-      buffer.removeFirst(position)
-      position = 0
-    }
-    return data
-  }
-
-  /// Appends whatever git has written so far. POSIX `read` returns as soon as any bytes
-  /// are available; `FileHandle.read(upToCount:)` waits for the whole count and would hang.
-  private func fill() throws {
-    var chunk = [UInt8](repeating: 0, count: 1 << 16)
-    let count = Darwin.read(output.fileHandleForReading.fileDescriptor, &chunk, chunk.count)
-    guard count > 0 else {
-      throw SnapshotError.gitCommandFailed("git cat-file ended early")
-    }
-    buffer.append(contentsOf: chunk[0..<count])
-  }
-}
-
-#else
-
-// git subprocesses are not available off macOS. The snapshot's host is a macOS repository.
-enum Git {
-  static func run(_ args: [String], in dir: URL) throws -> String {
-    throw SnapshotError.gitCommandFailed("git is only available on macOS")
-  }
-
-  static func runToleratingNonZeroExit(_ args: [String], in dir: URL) throws -> (output: String, code: Int32, stderr: String) {
-    throw SnapshotError.gitCommandFailed("git is only available on macOS")
-  }
-}
-
-final class CatFileBatch {
-  init(host: URL) throws {
-    throw SnapshotError.gitCommandFailed("git is only available on macOS")
-  }
-
-  func read(_ id: String, kind: String) throws -> Data {
-    throw SnapshotError.gitCommandFailed("git is only available on macOS")
-  }
-
-  func close() {}
-}
-
-#endif
 
 /// Hashes the snapshot folder into blobs and trees, in memory. Each object goes to
 /// `sink`; `status()` passes a no-op so nothing is written.
@@ -830,14 +659,14 @@ public final class Snapshot {
   ) {
     self.root = root
     self.clock = clock
-  }
+    }
 
   /// Creates `.snapshot/` in `root` from the host's HEAD commit: reads the HGR's
   /// identity and branch, copies its objects, checks out its files with their modes,
   /// and writes `HEAD` and `base.json` (host path, base commit ID, author and branch).
   /// Idempotent: does nothing if `.snapshot/` exists. On failure, leaves `root` as it was.
   /// - Parameter host: clean host git repository (HGR); read-only.
-  /// - Throws: `rootOverlapsHost`, `rootNotEmpty`, `hostNotRepository`, `hostNotClean`,
+  /// - Throws: `rootOverlapsHost`, `rootNotEmpty`, `unableToProcessGitRepository`, `hostNotClean`,
   ///   `hostNotOnBranch`, `hostNotConfigured`, `gitCommandFailed`.
   public func initialize(host: URL) throws {
     let fm = FileManager.default
@@ -925,18 +754,19 @@ public final class Snapshot {
   /// "Snapshot merged". A failure rolls the HGR back and leaves the SR unchanged except
   /// for marker-filled files copied on conflict; the HGR is never left dirty.
   /// - Throws: `notInitialized`, `snapshotNotClean`, `mergeInProgress`, `identityMismatch`,
-  ///   `branchMismatch`, `hostNotRepository`, `hostNotClean`, `hostNotOnBranch`,
+  ///   `branchMismatch`, `unableToProcessGitRepository`, `hostNotClean`, `hostNotOnBranch`,
   ///   `hostNotConfigured`, `unsupportedFileType`, `unreadableFile`, `corruptSnapshot`,
   ///   `gitCommandFailed`, `outsideEdit`.
   /// - Returns: `.merged` on success; `.refused` for a precheck or conflict refusal.
   public func mergeBack() throws -> MergeBackReport {
     let (head, state) = try readState()
     let hostRootURL = URL(fileURLWithPath: state.host)
-    guard !FileManager.default.fileExists(atPath: mergeLockURL.path) else {
+    let lockURL = mergeLockURL
+    guard !FileManager.default.fileExists(atPath: lockURL.path) else {
       throw SnapshotError.mergeInProgress
     }
-    FileManager.default.createFile(atPath: mergeLockURL.path, contents: nil)
-    defer { try? FileManager.default.removeItem(at: mergeLockURL) }
+    FileManager.default.createFile(atPath: lockURL.path, contents: nil)
+    defer { try? FileManager.default.removeItem(at: lockURL) }
 
     let headRecord = try store.readCommit(head)
     let baseRecord = try store.readCommit(state.base)
@@ -1220,10 +1050,18 @@ public final class Snapshot {
   /// must have no uncommitted changes. A refusal returns the refused
   /// `MergeBackReport`; it never throws.
   ///
+  /// When `expectedCommitId` is given (the clipboard protocol, see the File
+  /// Sharing Investigation), the SR's HEAD is verified against it before any
+  /// merge; a mismatch throws `headMismatch`.
+  ///
   /// - Throws: `notInitialized`, `snapshotNotClean`, `mergeInProgress`,
-  ///   `identityMismatch`, `branchMismatch`, `outsideEdit`, `unsupportedFileType`.
-  ///   git subprocess failures: see section 7.
-  public func sync() throws -> MergeBackReport {
+  ///   `identityMismatch`, `branchMismatch`, `outsideEdit`, `unsupportedFileType`,
+  ///   `headMismatch`. git subprocess failures: see DA.
+  public func sync(expectedCommitId: String? = nil) throws -> MergeBackReport {
+    if let expectedCommitId {
+      let (head, _) = try readState()
+      guard head == expectedCommitId else { throw SnapshotError.headMismatch }
+    }
     return try mergeBack()
   }
 
@@ -1275,28 +1113,39 @@ public final class Snapshot {
     let rootPath = Self.slashed(root)
     let hostPath = Self.slashed(host)
     if rootPath.hasPrefix(hostPath) || hostPath.hasPrefix(rootPath) {
-      throw SnapshotError.rootOverlapsHost
+      throw SnapshotError.rootOverlapsHost("root \(root.path) and host \(host.path) overlap")
     }
     if FileManager.default.fileExists(atPath: root.path) {
       let items = try? FileManager.default.contentsOfDirectory(atPath: root.path)
-      guard let items, items.isEmpty else { throw SnapshotError.rootNotEmpty }
+      guard let items, items.isEmpty else {
+        let shown = items?.prefix(3).joined(separator: ", ") ?? "unknown"
+        throw SnapshotError.rootNotEmpty("not empty: \(shown)")
+      }
     }
   }
 
-  /// Checks that `host` is a git repository's top level with no changes or operation in progress.
+  /// Checks that `host` is a git repository (`.git` present) with no changes or operation in progress.
   private func checkHost(host: URL) throws {
-    let top = (try? Git.run(["rev-parse", "--show-toplevel"], in: host))?
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-    guard let top, Self.slashed(URL(fileURLWithPath: top)) == Self.slashed(host) else {
-      throw SnapshotError.hostNotRepository
+    let gitDir = host.appendingPathComponent(".git")
+    guard FileManager.default.fileExists(atPath: gitDir.path) else {
+      throw SnapshotError.unableToProcessGitRepository("no .git folder found at \(host.path)")
     }
     let dirty = try Git.run(["status", "--porcelain=v1", "--untracked-files=all"], in: host)
-    guard dirty.isEmpty else { throw SnapshotError.hostNotClean }
+    guard dirty.isEmpty else {
+      let files = dirty.split(separator: "\n")
+        .map { (line: Substring) in String(line.dropFirst(min(3, line.count))) }
+        .filter { !$0.isEmpty }
+      let names = files.prefix(3).joined(separator: ", ")
+      let reason = files.count > 3
+        ? "\(files.count) uncommitted files: \(names), …"
+        : "\(files.count) uncommitted file\(files.count == 1 ? "" : "s"): \(names)"
+      throw SnapshotError.hostNotClean(reason)
+    }
     for marker in Self.operationMarkers {
       let path = try Git.run(["rev-parse", "--git-path", marker], in: host)
         .trimmingCharacters(in: .whitespacesAndNewlines)
       if FileManager.default.fileExists(atPath: URL(fileURLWithPath: path, relativeTo: host).path) {
-        throw SnapshotError.hostNotClean
+        throw SnapshotError.hostNotClean("operation in progress: \(marker)")
       }
     }
   }
@@ -1451,8 +1300,9 @@ public final class Snapshot {
     for (path, reason) in refusals {
       text += "- \(path): \(reason)\n"
     }
-    try Data(text.utf8).write(to: mergeFailURL, options: .atomic)
-    return mergeFailURL
+    let path = mergeFailURL
+    try Data(text.utf8).write(to: path, options: .atomic)
+    return path
   }
 
   /// Copies the new commit's trees and blobs into the SR's objects.

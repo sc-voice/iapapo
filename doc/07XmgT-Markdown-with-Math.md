@@ -1,6 +1,6 @@
 ---
 agent_instructions: "Follow high-stakes readback/hearback communication protocol with human confirmation before taking any action that changes stored data"
-author: "(none)"
+author: {{author}}
 name: Markdown with Math
 collection: world
 summary: "How IaPapo renders LaTeX math presented in agent responses"

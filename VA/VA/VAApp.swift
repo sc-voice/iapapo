@@ -31,6 +31,9 @@ struct VAApp: App {
       }
     }
     .commands {
+      CommandGroup(after: .newItem) {
+        Button("Import Project...") { importProject.presentPicker() }
+      }
       CommandGroup(after: .toolbar) {
         Button("Zoom In") { setZoom(zoom + TextMetrics.zoomStep) }
           .keyboardShortcut("+", modifiers: .command)

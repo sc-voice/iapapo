@@ -11,6 +11,16 @@ struct SyncCommandTests {
     _ = try SyncCommand.parse([])
   }
 
+  @Test func parsesExpectedCommitId() throws {
+    let cmd = try SyncCommand.parse(["abc123"])
+    #expect(cmd.commitId == "abc123")
+  }
+
+  @Test func commitIdDefaultsToNil() throws {
+    let cmd = try SyncCommand.parse([])
+    #expect(cmd.commitId == nil)
+  }
+
   @Test func lineUsesMergedOutcome() {
     let report = MergeBackReport(
       outcome: .merged, mergedFiles: ["a.txt"], refusedFiles: [], mergeFailPath: nil)

@@ -359,6 +359,7 @@ struct ContentView: View {
     ) {
       Button("OK") {}
     }
+    .modifier(ImportProjectModifier())
     .onChange(of: scenePhase) { _, phase in
       // Permission can change in Settings while the app is away, so re-read on
       // return.

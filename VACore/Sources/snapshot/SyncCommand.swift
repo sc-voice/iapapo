@@ -10,10 +10,13 @@ struct SyncCommand: ParsableCommand {
     abstract: "Make the two sides aligned: merge the snapshot's changes back into the host, then materialize the host's state into the snapshot."
   )
 
+  @Argument(help: "Expected commit ID for the snapshot's HEAD. When given, the SR's HEAD is verified against it before any merge; a mismatch throws headMismatch.")
+  var commitId: String?
+
   func run() throws {
     let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
     let snapshot = Snapshot(root: root)
-    let report = try snapshot.sync()
+    let report = try snapshot.sync(expectedCommitId: commitId)
     print(Self.line(for: report))
   }
 

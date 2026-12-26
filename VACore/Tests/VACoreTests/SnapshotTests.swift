@@ -154,19 +154,40 @@ private func makeSnapshot(host: URL, seconds: Int = 1_700_000_100) throws -> (Sn
   let host = try makeHost()
   try write("new\n", to: "untracked.txt", in: host)
   let snapshot = Snapshot(root: try makeTempDir().appendingPathComponent("sr"))
-  #expect(throws: SnapshotError.hostNotClean) { try snapshot.initialize(host: host) }
+  do {
+    try snapshot.initialize(host: host)
+    Issue.record("expected hostNotClean")
+  } catch SnapshotError.hostNotClean(let reason) {
+    #expect(reason.contains("untracked.txt"))
+  } catch {
+    Issue.record("unexpected error: \(error)")
+  }
 }
 
 @Test func initializeRejectsPlainFolderAsHost() throws {
   let plain = try makeTempDir()
   let snapshot = Snapshot(root: try makeTempDir().appendingPathComponent("sr"))
-  #expect(throws: SnapshotError.hostNotRepository) { try snapshot.initialize(host: plain) }
+  do {
+    try snapshot.initialize(host: plain)
+    Issue.record("expected unableToProcessGitRepository")
+  } catch SnapshotError.unableToProcessGitRepository(let reason) {
+    #expect(reason.contains(".git"))
+  } catch {
+    Issue.record("unexpected error: \(error)")
+  }
 }
 
 @Test func initializeRejectsRootInsideHost() throws {
   let host = try makeHost()
   let snapshot = Snapshot(root: host.appendingPathComponent("sr"))
-  #expect(throws: SnapshotError.rootOverlapsHost) { try snapshot.initialize(host: host) }
+  do {
+    try snapshot.initialize(host: host)
+    Issue.record("expected rootOverlapsHost")
+  } catch SnapshotError.rootOverlapsHost(let reason) {
+    #expect(reason.contains("overlap"))
+  } catch {
+    Issue.record("unexpected error: \(error)")
+  }
 }
 
 @Test func initializeRejectsNonEmptyRoot() throws {
@@ -174,7 +195,14 @@ private func makeSnapshot(host: URL, seconds: Int = 1_700_000_100) throws -> (Sn
   let root = try makeTempDir()
   try write("x\n", to: "keep.txt", in: root)
   let snapshot = Snapshot(root: root)
-  #expect(throws: SnapshotError.rootNotEmpty) { try snapshot.initialize(host: host) }
+  do {
+    try snapshot.initialize(host: host)
+    Issue.record("expected rootNotEmpty")
+  } catch SnapshotError.rootNotEmpty(let reason) {
+    #expect(reason.contains("keep.txt"))
+  } catch {
+    Issue.record("unexpected error: \(error)")
+  }
 }
 
 // MARK: - status
@@ -518,7 +546,14 @@ private func hostCommit(_ host: URL, _ message: String, seconds: Int = 1_700_000
   let (snapshot, _) = try makeSnapshot(host: host)
   try write("untracked\n", to: "untracked.txt", in: host)
 
-  #expect(throws: SnapshotError.hostNotClean) { _ = try snapshot.mergeBack() }
+  do {
+    _ = try snapshot.mergeBack()
+    Issue.record("expected hostNotClean")
+  } catch SnapshotError.hostNotClean(let reason) {
+    #expect(reason.contains("untracked.txt"))
+  } catch {
+    Issue.record("unexpected error: \(error)")
+  }
 }
 
 @Test func mergeBackRefusesIdentityMismatch() throws {
@@ -547,7 +582,7 @@ private func hostCommit(_ host: URL, _ message: String, seconds: Int = 1_700_000
   #expect(throws: SnapshotError.mergeInProgress) { _ = try snapshot.commit("x") }
 }
 
-// The doc (section 11.7) says a file the SR added is copied into the HGR.
+// The doc (GC4) says a file the SR added is copied into the HGR.
 @Test func mergeBackCopiesFileAddedInSnapshot() throws {
   let host = try makeHost()
   let (snapshot, root) = try makeSnapshot(host: host)
@@ -564,7 +599,7 @@ private func hostCommit(_ host: URL, _ message: String, seconds: Int = 1_700_000
   let host = try makeHost()
   let (snapshot, root) = try makeSnapshot(host: host)
   // Host changes only the mode; SR deletes the file. Deletion still applies
-  // (section 11.7: a deletion applies regardless of mode).
+  // (GC4: a deletion applies regardless of mode).
   try FileManager.default.setAttributes(
     [.posixPermissions: 0o755], ofItemAtPath: host.appendingPathComponent("a.txt").path)
   try hostCommit(host, "host mode")
@@ -591,7 +626,7 @@ private func hostCommit(_ host: URL, _ message: String, seconds: Int = 1_700_000
   #expect(FileManager.default.fileExists(atPath: root.appendingPathComponent(".DS_Store").path))
 }
 
-// MARK: - object format (section 8)
+// MARK: - object format (DB)
 
 /// The object store under a snapshot folder.
 private func objectStore(in root: URL) -> ObjectStore {
@@ -948,9 +983,9 @@ func mergeBackRollbackFailureCarriesOriginalError() throws {
   }
 }
 
-// MARK: - Review round 15.19-15.22 (2026-12-17)
+// MARK: - Review round ZBA19-ZBA22 (2026-12-17)
 
-/// 15.19: git quotes non-ASCII paths in `status` output; a merge-back of such a
+/// ZBA19: git quotes non-ASCII paths in `status` output; a merge-back of such a
 /// file must not be mistaken for an outside edit.
 @Test func mergeBackCopiesNonASCIIFilename() throws {
   let host = try makeHost()
@@ -964,19 +999,19 @@ func mergeBackRollbackFailureCarriesOriginalError() throws {
   #expect(try read("caf\u{e9}.md", in: host) == "caf\u{e9}\n")
 }
 
-/// 15.19: the parser receives `git status --porcelain=v1 -z` output, NUL-separated and unquoted.
+/// ZBA19: the parser receives `git status --porcelain=v1 -z` output, NUL-separated and unquoted.
 @Test func changedPathsReadsNULSeparatedNonASCIIPaths() {
   let status = "?? caf\u{e9}.md\u{0}M  a.txt\u{0}"
   #expect(Snapshot.changedPaths(from: status) == ["caf\u{e9}.md", "a.txt"])
 }
 
-/// 15.20: a refresh that fails partway must not leave files it created. `zzz.txt` is
+/// ZBA20: a refresh that fails partway must not leave files it created. `zzz.txt` is
 /// written after `aaa.txt` in sorted order, so the refresh creates `aaa.txt` before
 /// the write to `zzz.txt` fails. The fix must sort the refresh's writes for this to hold
 /// every time; without that, the test can pass by chance.
 @Test(
   .enabled(if: getuid() != 0, "chmod cannot block a root process"),
-  .disabled("15.20 deferred: rare failure, prototype scope; see doc section 15")
+  .disabled("ZBA20 deferred: rare failure, prototype scope; see doc ZBAE2")
 )
 func mergeBackRefreshFailureRemovesCreatedFiles() throws {
   let host = try makeHost()
@@ -994,7 +1029,7 @@ func mergeBackRefreshFailureRemovesCreatedFiles() throws {
   #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("aaa.txt").path))
 }
 
-/// 15.22: a refused conflict must keep both sides' lines in the SR file, so the
+/// ZBA22: a refused conflict must keep both sides' lines in the SR file, so the
 /// user has the host's text as well as their own.
 @Test func mergeBackConflictMarkersKeepBothSides() throws {
   let host = try makeTempDir()
@@ -1105,4 +1140,34 @@ func mergeBackRefreshFailureRemovesCreatedFiles() throws {
   try FileManager.default.createFile(atPath: lock.path, contents: nil)
   #expect(throws: SnapshotError.mergeInProgress) { _ = try snapshot.sync() }
   #expect(FileManager.default.fileExists(atPath: lock.path))
+}
+
+@Test func syncWithMatchingExpectedCommitIdMerges() throws {
+  let host = try makeHost()
+  let (snapshot, root) = try makeSnapshot(host: host)
+  try write("sr-version\n", to: "a.txt", in: root)
+  let head = try snapshot.commit("sr edit")
+
+  let report = try snapshot.sync(expectedCommitId: head)
+
+  #expect(report.outcome == .merged)
+  #expect(report.mergedFiles == ["a.txt"])
+  #expect(try read("a.txt", in: host) == "sr-version\n")
+}
+
+@Test func syncWithMismatchedExpectedCommitIdThrows() throws {
+  let host = try makeHost()
+  let (snapshot, root) = try makeSnapshot(host: host)
+  try write("sr-version\n", to: "a.txt", in: root)
+  _ = try snapshot.commit("sr edit")
+  let hostHead = try git(["rev-parse", "HEAD"], in: host)
+  let srHead = try read(".snapshot/HEAD", in: root).trimmingCharacters(in: .whitespacesAndNewlines)
+  #expect(hostHead != srHead)
+
+  #expect(throws: SnapshotError.headMismatch) {
+    _ = try snapshot.sync(expectedCommitId: hostHead)
+  }
+  // Nothing was merged: the host and the SR are both unchanged.
+  #expect(try git(["rev-parse", "HEAD"], in: host) == hostHead)
+  #expect(try read(".snapshot/HEAD", in: root) == srHead + "\n")
 }

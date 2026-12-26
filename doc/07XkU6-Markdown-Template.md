@@ -1,13 +1,13 @@
 ---
 agent_instructions: "Follow high-stakes readback/hearback communication protocol with human confirmation before taking any action that changes stored data"
-author: "(none)"
-name: Markdown Template
-collection: world
-summary: "Template for Markdown documents generated and maintained by Voice Assistant (VA)"
-slug: "07XkU6-Markdown-Template"
-status: "draft"
+author: {{author}}
+collection: iaapapo
+name: {{title}}
+summary: {{description}}
+slug: {{slug}}
+status: {{status}}
 type: "iapapo.md"
-zuid: 07XkU6FUKWOBxy3r1XZjZQ
+zuid: {{zuid}}
 ---
 
 # Markdown Template
