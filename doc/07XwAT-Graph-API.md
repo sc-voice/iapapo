@@ -91,12 +91,12 @@ None — Graph.swift is a library, not a CLI.
 
 - DA1: `grafty/schema.json` — a draft, internal-only JSON Schema (draft 2020-12) for the serialized form of an `InMemoryGraph` ("GraphJSON"): nodes and edges only; `protectedEdgeTypes` is excluded. Its own `$comment` says to promote it to a stable, versioned schema before any external consumer depends on it. Nothing in code or docs references it; the serialized form is pinned by `GraphSnapshot`'s Codable, not by this schema.
 - DA2: It does not match `GraphSnapshot.toString()` output — the schema requires only `nodes` and `edges` and forbids additional properties, but the serialized form also carries `zuid` (and `signature` when set). Node required keys do match the hand-written `Node.encode` (`data` always written; a missing `data` decodes as `[:]`, which the schema would reject); `Edge.data` is optional in both.
-- DA3: The tree graph schema differs — `graph/tree/schema.json` makes `zuid` optional on every node (identity-bearing callers supply it; otherwise the ingester assigns one in document order), and `edgeType` optional on every node (inheritance — the nearest ancestor's, else the document-level default), unlike GraphJSON, where `zuid` is required and there is no per-node edge type. See `doc/07XwJj-TreeGraph-API.md`.
+- DA3: The tree graph schema differs — `graph/tree/schema.json` makes `zuid` optional on every node (identity-bearing callers supply it; otherwise the ingester assigns one in document order), and `edgeType` optional on every node (inheritance — the nearest ancestor's, else the document-level default), unlike GraphJSON, where `zuid` is required and there is no per-node edge type. See `doc/07XwJj-RootedTree-API.md`.
 
 ### DB: Validators
 
 - DB1: None for the graph model. `GraphSnapshot.fromString()` only decodes; a malformed document surfaces as `DecodingError`, not a schema failure.
-- DB2: Nearest precedent — `TreeGraph.fromJSON()` validates against the embedded `Resources/tree-schema.json` via `swift-json-schema` (`TreeGraphError.schemaValidationFailed`), with a smoke test in `VACore/Tests/GraphSchemaSmokeTests`. `PredicateGraph.make` validates the predicate tree at build time. Neither covers `GraphSnapshot`/GraphJSON.
+- DB2: Nearest precedent — `RootedTree.fromJSON()` validates against the embedded `Resources/tree-schema.json` via `swift-json-schema` (`RootedTreeError.schemaValidationFailed`), with a smoke test in `VACore/Tests/GraphSchemaSmokeTests`. `PredicateGraph.make` validates the predicate tree at build time. Neither covers `GraphSnapshot`/GraphJSON.
 
 ## Z: End Matter
 
@@ -107,5 +107,5 @@ None — Graph.swift is a library, not a CLI.
 - ZA3: `doc/07XHfd-Application-Graph-Model.md` — the model contract and design.
 - ZA4: `VACore/Sources/VACore/NodeFilter.swift` — `NodeFilter`, `FindNodesOptions`, `FindNodesError`, referenced by the protocol.
 - ZA5: grafty/schema.json — draft GraphJSON schema, unreferenced (see DA)
-- ZA6: VACore/Sources/VACore/TreeGraph.swift — embedded schema + validator, the nearest precedent (see DB2)
+- ZA6: VACore/Sources/VACore/RootedTree.swift — embedded schema + validator, the nearest precedent (see DB2)
 - ZA7: graph/tree/schema.json — tree format definition; `zuid` optional, `edgeType` optional (see DA3)

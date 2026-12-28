@@ -47,7 +47,7 @@ All files are in `VACore/Sources/VACore/`.
 | Chat | `ChatTurn`, `ReplyParts`, `InlineLatex`, `PromptClass` | turn status, reply text and math |
 | LLM | `LLMClient`, `LLMProvider`, `LLMModel`, `LLMModelDiscovery`, `OpenAICompletionsClient`, `SSEStreamParser`, `AppleFoundationModelsClient`, `AppleSummarizer`, `JSONValue` | Apple models and OpenAI-compatible servers |
 | Wake word | `Resampler`, `ArrayResampler`, `HopCutter`, `SlidingWindow`, `LogMel`, `WakeScorer`, `WakeMonitor`, `WakeEventRule`, `WAVStreamer` (test helper) | 48 kHz audio to wake scores and events |
-| Graph | `Graph`, `InMemoryGraph`, `NodeFilter`, `PredicateGraph`, `Outline`, `MarkdownIngester`, `TreeGraph`, `TreeGraphIngester`, `Lemmatizer` | graph model, queries, Markdown and TreeGraph ingestion |
+| Graph | `Graph`, `InMemoryGraph`, `NodeFilter`, `PredicateGraph`, `Outline`, `MarkdownIngester`, `RootedTree`, `Lemmatizer` | graph model, queries, Markdown and RootedTree ingestion |
 | IDs | `ZUID`, `OPB64`, `OPB63_64` | UUIDv7 with a base-63 text form |
 | Snapshot | `Snapshot`, `SnapshotGit`, `SnapshotGitMac`, `SnapshotSwiftyGit` | git-format history of one folder, merge-back to a Git repo |
 | Other | `AppSettings`, `VALogger` | settings protocol, tagged logging |
@@ -110,7 +110,7 @@ Paths are `doc/<name>.md`.
 | Graph | `07XQab-Graph-Artifact-Ingestion` | Markdown to graph |
 | Graph | `07XQ0b-Neo4j-Relate-GraphStore` | store trial |
 | Graph | `07XwAT-Graph-API` | the graph model public API (reference) |
-| Graph | `07XwJj-TreeGraph-API` | the TreeGraph format public API (reference) |
+| Graph | `07XwJj-RootedTree-API` | the RootedTree format public API (reference) |
 | UI | `07XLkJ-WorkGraph-as-the-new-Chat` | WorkGraph proposal |
 | UI | `07XLcv-A2UI-Google-Agentic-UI`, `07XLe2-A2UI-for-Graph-Models` | A2UI analysis |
 | UI | `07XZzo-NavigationSplitView-with-Outline` | three-column layout |

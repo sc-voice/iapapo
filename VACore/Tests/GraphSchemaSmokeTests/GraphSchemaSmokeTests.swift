@@ -52,7 +52,7 @@ private func validateDocument(_ document: GraphDocument) throws -> (schemaValid:
 
 @Test func embeddedSchemaMatchesRepoSchema() throws {
   let repoSchema = try String(contentsOf: repoRoot.appendingPathComponent("graph/tree/schema.json"), encoding: .utf8)
-  #expect(TreeGraph.embeddedSchemaText == repoSchema)
+  #expect(RootedTree.embeddedSchemaText == repoSchema)
 }
 
 @Test func treeDocumentPasses() throws {

@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import VACore
 
-private let schemaURI = TreeGraph.schemaURI
+private let schemaURI = RootedTree.schemaURI
 
 /// Every node of the graph, in ascending zuid order.
 private func allNodes(_ graph: InMemoryGraph) async throws -> [Node] {
@@ -34,7 +34,7 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
   let text = treeJSON("""
     { "labels": ["Recipe"], "name": "Pancakes" }
     """)
-  let tree = try TreeGraph.fromJSON(text)
+  let tree = try RootedTree.fromJSON(text)
   #expect(tree.edgeType == "passage")
   #expect(tree.root.labels == ["Recipe"])
   #expect(tree.root.name == "Pancakes")
@@ -52,7 +52,7 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
       ]
     }
     """)
-  let tree = try TreeGraph.fromJSON(text)
+  let tree = try RootedTree.fromJSON(text)
   #expect(tree.root.children.count == 2)
   #expect(tree.root.children[0].data["quantity"] == .string("150g"))
   #expect(tree.root.children[1].name == "Salt")
@@ -72,9 +72,9 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
       ]
     }
     """)
-  let first = try TreeGraph.fromJSON(text)
+  let first = try RootedTree.fromJSON(text)
   let canonical = try first.toJSON()
-  let second = try TreeGraph.fromJSON(canonical)
+  let second = try RootedTree.fromJSON(canonical)
   #expect(second == first)
   #expect(try second.toJSON() == canonical)
 }
@@ -83,7 +83,7 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
   let text = treeJSON("""
     { "labels": ["Recipe"], "name": "Pancakes" }
     """)
-  let tree = try TreeGraph.fromJSON(text)
+  let tree = try RootedTree.fromJSON(text)
   let canonical = try tree.toJSON()
   #expect(canonical.contains("\"labels\": [\n      \"Recipe\"\n    ]"))
   #expect(!canonical.contains("summary"))
@@ -96,9 +96,9 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
       "root": { "labels": ["Recipe"] } }
     """#
   do {
-    _ = try TreeGraph.fromJSON(text)
+    _ = try RootedTree.fromJSON(text)
     Issue.record("expected unsupportedType")
-  } catch TreeGraphError.unsupportedType(let type) {
+  } catch RootedTreeError.unsupportedType(let type) {
     #expect(type == "https://example.com/something-else")
   } catch {
     Issue.record("expected unsupportedType, got \(error)")
@@ -110,9 +110,9 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
     { "edgeType": "passage", "root": { "labels": ["Recipe"] } }
     """
   do {
-    _ = try TreeGraph.fromJSON(text)
+    _ = try RootedTree.fromJSON(text)
     Issue.record("expected unsupportedType")
-  } catch TreeGraphError.unsupportedType(let type) {
+  } catch RootedTreeError.unsupportedType(let type) {
     #expect(type == "missing")
   } catch {
     Issue.record("expected unsupportedType, got \(error)")
@@ -120,7 +120,7 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
 }
 
 @Test func rejectsMalformedJSON() {
-  #expect(throws: TreeGraphError.self) { try TreeGraph.fromJSON("not json") }
+  #expect(throws: RootedTreeError.self) { try RootedTree.fromJSON("not json") }
 }
 
 @Test func rejectsMissingEdgeType() {
@@ -128,9 +128,9 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
     { "type": "\(schemaURI)", "root": { "labels": ["Recipe"] } }
     """
   do {
-    _ = try TreeGraph.fromJSON(text)
+    _ = try RootedTree.fromJSON(text)
     Issue.record("expected invalidEdgeType")
-  } catch TreeGraphError.invalidEdgeType {
+  } catch RootedTreeError.invalidEdgeType {
     // expected
   } catch {
     Issue.record("expected invalidEdgeType, got \(error)")
@@ -142,9 +142,9 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
     { "type": "\(schemaURI)", "edgeType": "passage" }
     """
   do {
-    _ = try TreeGraph.fromJSON(text)
+    _ = try RootedTree.fromJSON(text)
     Issue.record("expected missingRoot")
-  } catch TreeGraphError.missingRoot {
+  } catch RootedTreeError.missingRoot {
     // expected
   } catch {
     Issue.record("expected missingRoot, got \(error)")
@@ -156,9 +156,9 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
     { "type": "\(schemaURI)", "edgeType": "passage", "root": { "labels": ["Recipe"], "bogus": 1 } }
     """
   do {
-    _ = try TreeGraph.fromJSON(text)
+    _ = try RootedTree.fromJSON(text)
     Issue.record("expected unknownKey")
-  } catch TreeGraphError.unknownKey(let key, let path) {
+  } catch RootedTreeError.unknownKey(let key, let path) {
     #expect(key == "bogus")
     #expect(path == "root")
   } catch {
@@ -168,41 +168,41 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
 
 @Test func rejectsEmptyLabels() {
   let text = treeJSON(#"{ "labels": [] }"#)
-  #expect(throws: TreeGraphError.self) { try TreeGraph.fromJSON(text) }
+  #expect(throws: RootedTreeError.self) { try RootedTree.fromJSON(text) }
 }
 
 @Test func rejectsMissingLabels() {
   let text = treeJSON(#"{ "name": "Pancakes" }"#)
-  #expect(throws: TreeGraphError.self) { try TreeGraph.fromJSON(text) }
+  #expect(throws: RootedTreeError.self) { try RootedTree.fromJSON(text) }
 }
 
 @Test func rejectsNonArrayChildren() {
   let text = treeJSON(#"{ "labels": ["Recipe"], "children": "nope" }"#)
-  #expect(throws: TreeGraphError.self) { try TreeGraph.fromJSON(text) }
+  #expect(throws: RootedTreeError.self) { try RootedTree.fromJSON(text) }
 }
 
 @Test func rejectsNonObjectChild() {
   let text = treeJSON(#"{ "labels": ["Recipe"], "children": [ "nope" ] }"#)
-  #expect(throws: TreeGraphError.self) { try TreeGraph.fromJSON(text) }
+  #expect(throws: RootedTreeError.self) { try RootedTree.fromJSON(text) }
 }
 
 @Test func rejectsNonObjectData() {
   let text = treeJSON(#"{ "labels": ["Recipe"], "data": [1, 2] }"#)
-  #expect(throws: TreeGraphError.self) { try TreeGraph.fromJSON(text) }
+  #expect(throws: RootedTreeError.self) { try RootedTree.fromJSON(text) }
 }
 
 @Test func rejectsInvalidZUID() {
   let text = treeJSON(#"{ "labels": ["Recipe"], "zuid": "not-a-zuid" }"#)
-  #expect(throws: TreeGraphError.self) { try TreeGraph.fromJSON(text) }
+  #expect(throws: RootedTreeError.self) { try RootedTree.fromJSON(text) }
 }
 
 @Test func rejectsNonStringName() {
   let text = treeJSON(#"{ "labels": ["Recipe"], "name": 42 }"#)
-  #expect(throws: TreeGraphError.self) { try TreeGraph.fromJSON(text) }
+  #expect(throws: RootedTreeError.self) { try RootedTree.fromJSON(text) }
 }
 
 @Test func ingestsPancakesSample() async throws {
-  // #filePath is VACore/Tests/VACoreTests/TreeGraphTests.swift; the repo
+  // #filePath is VACore/Tests/VACoreTests/RootedTreeTests.swift; the repo
   // root is four levels up.
   let repo = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent()
@@ -210,8 +210,8 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
   let url = repo.appendingPathComponent("graph/tree/pancakes.json")
   let text = try String(contentsOf: url, encoding: .utf8)
 
-  let tree = try TreeGraph.fromJSON(text)
-  let graph = try await TreeGraphIngester().ingest(tree)
+  let tree = try RootedTree.fromJSON(text)
+  let graph = try await tree.toGraph()
 
   #expect(tree.edgeType == "requires")
   let nodes = try await allNodes(graph)
@@ -236,7 +236,7 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
       ]
     }
     """)
-  let graph = try await TreeGraphIngester().ingest(try TreeGraph.fromJSON(text))
+  let graph = try await RootedTree.fromJSON(text).toGraph()
   let root = try await graph.getNode(zuid)
   #expect(root?.name == "Pancakes")
   let nodes = try await allNodes(graph)
@@ -258,7 +258,7 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
     }
     """)
   await #expect(throws: GraphError.self) {
-    _ = try await TreeGraphIngester().ingest(try TreeGraph.fromJSON(text))
+    _ = try await RootedTree.fromJSON(text).toGraph()
   }
 }
 
@@ -273,7 +273,7 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
       ]
     }
     """)
-  let graph = try await TreeGraphIngester().ingest(try TreeGraph.fromJSON(text))
+  let graph = try await RootedTree.fromJSON(text).toGraph()
   let nodes = try await allNodes(graph)
   #expect(nodes.count == 3)
   #expect(nodes[0].name == "Pancakes")
@@ -297,7 +297,7 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
       ]
     }
     """)
-  let graph = try await TreeGraphIngester().ingest(try TreeGraph.fromJSON(text))
+  let graph = try await RootedTree.fromJSON(text).toGraph()
   let nodes = try await allNodes(graph)
   let root = nodes[0]
   let salt = nodes[2]
@@ -327,7 +327,7 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
       ]
     }
     """)
-  let graph = try await TreeGraphIngester().ingest(try TreeGraph.fromJSON(text))
+  let graph = try await RootedTree.fromJSON(text).toGraph()
   let nodes = try await allNodes(graph)
   let root = nodes[0]
   let salt = nodes[1]
@@ -351,12 +351,12 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
       ]
     }
     """)
-  let tree = try TreeGraph.fromJSON(text)
+  let tree = try RootedTree.fromJSON(text)
   let canonical = try tree.toJSON()
   // The document-level edgeType is the only "passage"; the root prop is omitted.
   #expect(canonical.components(separatedBy: "passage").count - 1 == 1)
   #expect(canonical.contains("\"edgeType\": \"overrides\""))
-  let second = try TreeGraph.fromJSON(canonical)
+  let second = try RootedTree.fromJSON(canonical)
   #expect(second == tree)
 }
 
@@ -365,9 +365,9 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
     { "labels": ["Recipe"], "edgeType": "" }
     """)
   do {
-    _ = try TreeGraph.fromJSON(text)
+    _ = try RootedTree.fromJSON(text)
     Issue.record("expected invalidEdgeType")
-  } catch TreeGraphError.invalidEdgeType {
+  } catch RootedTreeError.invalidEdgeType {
     // expected
   } catch {
     Issue.record("expected invalidEdgeType, got \\(error)")
@@ -379,9 +379,9 @@ private func treeJSON(_ root: String, edgeType: String = "passage") -> String {
     { "labels": ["Recipe"], "edgeType": 42 }
     """)
   do {
-    _ = try TreeGraph.fromJSON(text)
+    _ = try RootedTree.fromJSON(text)
     Issue.record("expected invalidEdgeType")
-  } catch TreeGraphError.invalidEdgeType {
+  } catch RootedTreeError.invalidEdgeType {
     // expected
   } catch {
     Issue.record("expected invalidEdgeType, got \\(error)")

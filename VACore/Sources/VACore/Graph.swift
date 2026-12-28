@@ -217,7 +217,7 @@ public struct GraphSnapshot: Codable, Equatable, Sendable {
 
   /// Re-indents compact JSON from `JSONEncoder`. String contents are copied
   /// verbatim, and empty objects and arrays stay on one line. Shared with
-  /// `TreeGraph`, which emits the same canonical form.
+  /// `RootedTree`, which emits the same canonical form.
   static func indented(_ compact: String) -> String {
     func newline(_ depth: Int) -> String {
       "\n" + String(repeating: "  ", count: depth)

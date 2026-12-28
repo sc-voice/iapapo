@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "TreeGraph Template",
-  "description": "A graph.tree document: a hierarchical JSON description of a tree-shaped graph. On ingest, the app creates a fresh node for every tree node (a fresh ZUID, or the supplied one) and one edge of the parent's resolved edgeType from every parent to each child — the parent's own, else the nearest ancestor's, else the document-level edgeType, preserving the tree's relationships. Nodes are identity-free by default: a node may carry an optional ZUID for identity-bearing callers; otherwise the ingester assigns one in document order. ZUIDs are never stored in the graph in a position where they are authoritative. The app also derives nothing from the ZUID prefix or title at ingestion; the document is a pure tree. Known limitations (not expressible in the schema): the root must resolve to a node, and the document must be a tree \u2014 both are enforced by the ingester.",
+  "title": "RootedTree Template",
+  "description": "A rooted tree document: a hierarchical JSON description of a rooted tree. On ingest, the app creates a fresh node for every tree node (a fresh ZUID, or the supplied one) and one edge of the parent's resolved edgeType from every parent to each child — the parent's own, else the nearest ancestor's, else the document-level edgeType, preserving the tree's relationships. Nodes are identity-free by default: a node may carry an optional ZUID for identity-bearing callers; otherwise the ingester assigns one in document order. ZUIDs are never stored in the graph in a position where they are authoritative. The app also derives nothing from the ZUID prefix or title at ingestion; the document is a pure tree. Known limitations (not expressible in the schema): the root must resolve to a node, and the document must be a tree \u2014 both are enforced by the ingester.",
   "type": "object",
   "additionalProperties": false,
   "required": [

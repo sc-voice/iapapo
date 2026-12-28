@@ -9,6 +9,12 @@
     "children": [
       {
         "labels": [
+          "Projects"
+        ],
+        "name": "Project Snapshots"
+      },
+      {
+        "labels": [
           "Markdown"
         ],
         "name": "Markdown",
