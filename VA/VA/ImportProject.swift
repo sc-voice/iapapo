@@ -2,8 +2,9 @@
 //  ImportProject.swift
 //  VA
 //
-//  ECA prototype: File menu → Import Project → folder picker → validate host
-//  → create the SR in iCloud Drive → Snapshot.initialize(host:).
+//  ECA prototype: File menu → Import Project → confirm the stored git identity
+//  (asked once) → create the SR in iCloud Drive → Snapshot.initialize(host:,
+//  author:).
 //
 
 import Foundation
@@ -13,16 +14,15 @@ import VACore
 
 /// The branded iCloud folder hierarchy (ECAB2). Created on demand, only when absent.
 enum SnapshotLocation {
-  /// The iCloud container root for this app. With the ubiquity-container-identifiers
-  /// entitlement and NSUbiquitousContainers (IsDocumentScopePublic = true,
-  /// name "IaPapo"), the app's Documents directory IS the user-visible "IaPapo"
-  /// folder at the root of iCloud Drive.
+  /// The iCloud container's Documents directory for this app. With the
+  /// ubiquity-container-identifiers entitlement and NSUbiquitousContainers
+  /// (IsDocumentScopePublic = true, name "IaPapo"), it is the user-visible
+  /// "IaPapo" folder at the root of iCloud Drive. Returns nil when iCloud is
+  /// unavailable. Not the sandbox Documents directory, which is app-private.
   static func iCloudRoot() -> URL? {
-    try? FileManager.default.url(
-      for: .documentDirectory,
-      in: .userDomainMask,
-      appropriateFor: nil,
-      create: true)
+    FileManager.default.url(
+      forUbiquityContainerIdentifier: "iCloud.net.sc-voice.VA")?
+      .appendingPathComponent("Documents", isDirectory: true)
   }
 
   /// `Snapshots` under the iCloud container root (ECAB2: the branded hierarchy is
@@ -61,9 +61,14 @@ final class ImportProject {
   var presentingPicker = false
   /// The host URL whose SR name needs confirmation (default name is taken).
   var pendingHost: URL?
+  /// The author recorded in the SR, kept while the rename sheet is shown.
+  var pendingAuthor: String?
+  /// The host URL whose git identity needs confirmation (not stored yet).
+  var pendingIdentityHost: URL?
+  /// The identity prefilled from the host's reflog, if any.
+  var pendingIdentityPrefill: (name: String, email: String)?
   /// Plain-language error or success message shown in an alert.
   var message: String?
-
   /// The File menu trigger.
   func presentPicker() {
     presentingPicker = true
@@ -80,6 +85,20 @@ final class ImportProject {
       return
     }
 
+    let author = UserDefaultsSettings().gitAuthor
+    guard let author else {
+      // Not stored yet: ask once, then continue. The security-scoped access
+      // stays alive for the identity sheet.
+      pendingIdentityHost = host
+      pendingIdentityPrefill = Self.prefillIdentity(from: host)
+      return
+    }
+    proceedWithImport(host: host, author: author)
+  }
+
+  /// Validates the host, then creates the SR — or offers the rename sheet
+  /// when the default name is taken.
+  private func proceedWithImport(host: URL, author: String) {
     do {
       let snapshots = try SnapshotLocation.snapshotsFolder()
       let hostPath = host.standardizedFileURL.path
@@ -96,11 +115,16 @@ final class ImportProject {
       if FileManager.default.fileExists(atPath: sr.path) {
         // Name taken: offer a different one (ECAB3) instead of refusing.
         // The security-scoped access stays alive for the naming sheet.
+        pendingAuthor = author
         pendingHost = host
+        VALogger.log.info(
+          "import: default name “\(suggested)” taken, offering rename",
+        )
         return
-        VALogger.log.info("import: default name “\(suggested)” taken, offering rename")
       }
-      try createSnapshot(host: host, snapshots: snapshots, name: suggested)
+      try createSnapshot(
+        host: host, snapshots: snapshots, name: suggested, author: author,
+      )
       host.stopAccessingSecurityScopedResource()
     } catch {
       host.stopAccessingSecurityScopedResource()
@@ -113,6 +137,8 @@ final class ImportProject {
   func confirmName(_ name: String) {
     guard let host = pendingHost else { return }
     pendingHost = nil
+    let author = pendingAuthor ?? UserDefaultsSettings().gitAuthor
+    pendingAuthor = nil
     let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty, !trimmed.contains("/") else {
       host.stopAccessingSecurityScopedResource()
@@ -120,9 +146,16 @@ final class ImportProject {
       message = "Enter a folder name that is not empty and contains no “/”."
       return
     }
+    guard let author else {
+      host.stopAccessingSecurityScopedResource()
+      message = "Set the git identity in Settings, then import again."
+      return
+    }
     do {
       let snapshots = try SnapshotLocation.snapshotsFolder()
-      try createSnapshot(host: host, snapshots: snapshots, name: trimmed)
+      try createSnapshot(
+        host: host, snapshots: snapshots, name: trimmed, author: author,
+      )
     } catch {
       message = plainMessage(for: error)
       VALogger.log.error("import: rename-create failed: \(error)")
@@ -135,6 +168,71 @@ final class ImportProject {
     pendingHost?.stopAccessingSecurityScopedResource()
     VALogger.log.debug("import: rename cancelled")
     pendingHost = nil
+    pendingAuthor = nil
+  }
+
+  /// Called by the identity sheet: stores the identity once, then
+  /// continues the import.
+  func confirmIdentity(name: String, email: String) {
+    guard let host = pendingIdentityHost else { return }
+    pendingIdentityHost = nil
+    pendingIdentityPrefill = nil
+    let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmedName.isEmpty, trimmedEmail.contains("@") else {
+      host.stopAccessingSecurityScopedResource()
+      VALogger.log.error("import: invalid identity")
+      message = "Enter a name and an email to use as the snapshot author."
+      return
+    }
+    UserDefaults.standard.set(
+      trimmedName, forKey: UserDefaultsSettings.gitUserNameKey,
+    )
+    UserDefaults.standard.set(
+      trimmedEmail, forKey: UserDefaultsSettings.gitUserEmailKey,
+    )
+    VALogger.log.info("import: identity stored")
+    proceedWithImport(host: host, author: "\(trimmedName) <\(trimmedEmail)>")
+  }
+
+  /// Called when the identity sheet is cancelled.
+  func cancelIdentity() {
+    pendingIdentityHost?.stopAccessingSecurityScopedResource()
+    VALogger.log.debug("import: identity cancelled")
+    pendingIdentityHost = nil
+    pendingIdentityPrefill = nil
+  }
+
+  /// Reads the host's reflog (`.git/logs/HEAD`) last entry and splits its
+  /// author (`Name <email>`). Returns nil when the reflog is missing or
+  /// unparseable.
+  private static func prefillIdentity(
+    from host: URL,
+  ) -> (name: String, email: String)? {
+    let reflog = host.appendingPathComponent(".git/logs/HEAD")
+    guard let text = try? String(contentsOf: reflog, encoding: .utf8) else {
+      return nil
+    }
+    let lines = text.split(separator: "\n").map(String.init)
+      .filter { !$0.isEmpty }
+    guard let lastLine = lines.last else { return nil }
+    // `<old> <new> <Name <email>> <epoch> <tz>\t<message>`
+    guard let regex = try? NSRegularExpression(
+      pattern: #"^\S+ \S+ (.+?) (\d{10}) [+-]\d{4}\t"#,
+    ) else { return nil }
+    let range = NSRange(lastLine.startIndex ..< lastLine.endIndex, in: lastLine)
+    guard let match = regex.firstMatch(in: lastLine, range: range),
+          let authorRange = Range(match.range(at: 1), in: lastLine)
+    else { return nil }
+    let author = String(lastLine[authorRange])
+    guard let lt = author.range(of: " <"),
+          let gt = author.range(of: ">", options: .backwards)
+    else { return nil }
+    let name = String(author[..<lt.lowerBound])
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    let email = String(author[lt.upperBound ..< gt.lowerBound])
+    guard !name.isEmpty, !email.isEmpty else { return nil }
+    return (name: name, email: email)
   }
 
   /// Name of the SR already holding this host, if any.
@@ -157,11 +255,13 @@ final class ImportProject {
   }
 
   /// Creates `<SR>` and initializes it from the host. Throws on failure.
-  private func createSnapshot(host: URL, snapshots: URL, name: String) throws {
+  private func createSnapshot(
+    host: URL, snapshots: URL, name: String, author: String,
+  ) throws {
     let sr = snapshots.appendingPathComponent(name, isDirectory: true)
     let snapshot = Snapshot(root: sr)
     VALogger.log.info("import: initializing snapshot from \(host.path)")
-    try snapshot.initialize(host: host)
+    try snapshot.initialize(host: host, author: author)
     VALogger.log.info("import: snapshot initialized at \(sr.path)")
     message = "Snapshot created at \(sr.path)"
   }

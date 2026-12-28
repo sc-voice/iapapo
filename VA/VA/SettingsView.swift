@@ -32,6 +32,7 @@ enum SettingsSection: Hashable {
   case providers
   case listening
   case speaking
+  case snapshot
   case other
 }
 
@@ -59,6 +60,10 @@ struct SettingsView: View {
   /// The label that marks the outline's home node. Blank means the default.
   @AppStorage(UserDefaultsSettings.homeLabelKey) private var homeLabel =
     UserDefaultsSettings.defaultHomeLabel
+  /// The git identity used as the snapshot commit author.
+  @AppStorage(UserDefaultsSettings.gitUserNameKey) private var gitUserName = ""
+  @AppStorage(UserDefaultsSettings.gitUserEmailKey)
+  private var gitUserEmail = ""
   /// The saved LLM providers, loaded when the screen appears and after the
   /// provider sheet closes.
   @State private var providers: [LLMProvider] = []
@@ -288,6 +293,34 @@ struct SettingsView: View {
                 Label("Agent: Speaking", systemImage: "character.bubble")
                   .foregroundStyle(openSection == .speaking ? Color.blue : Color
                     .primary)
+              }, // label
+            ) // DisclosureGroup
+            DisclosureGroup(
+              isExpanded: expanded(.snapshot),
+              content: {
+                VStack(alignment: .leading, spacing: vstackSpacing) {
+                  Text("Name")
+                  TextField("Git user.name", text: $gitUserName)
+                    .textFieldStyle(.roundedBorder)
+                } // VStack
+                .padding(.leading, vstackLPadding)
+                VStack(alignment: .leading, spacing: vstackSpacing) {
+                  Text("Email")
+                  TextField("Git user.email", text: $gitUserEmail)
+                    .textFieldStyle(.roundedBorder)
+                  Text(
+                    "Used as the author of snapshot commits. Confirmed once and reused for every imported project.",
+                  )
+                  .vaStyle(.note)
+                  .foregroundStyle(.secondary)
+                } // VStack
+                .padding(.leading, vstackLPadding)
+              }, // content
+              label: {
+                Label("Snapshot", systemImage: "shippingbox")
+                  .foregroundStyle(
+                    openSection == .snapshot ? Color.blue : Color.primary
+                  )
               }, // label
             ) // DisclosureGroup
             DisclosureGroup(

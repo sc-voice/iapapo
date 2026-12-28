@@ -1,0 +1,19 @@
+{
+  "type": "https://raw.githubusercontent.com/sc-voice/iapapo/main/graph/tree/schema.json",
+  "edgeType": "requires",
+  "root": {
+    "labels": ["Recipe"],
+    "name": "Ghee Pancakes",
+    "summary": "Decadently Fluffy Ghee Pancakes",
+    "children": [
+      { "labels": ["Ingredient"], "name": "Flour", "data": { "quantity": "150g" } },
+      { "labels": ["Ingredient"], "name": "Baking powder", "data": { "quantity": "1 tsp" } },
+      { "labels": ["Ingredient"], "name": "Cinnamon", "summary": "Cinnamon (to taste)" },
+      { "labels": ["Ingredient"], "name": "Salt", "data": { "quantity": "1g" } },
+      { "labels": ["Ingredient"], "name": "Egg whites", "summary": "4 Egg whites whipped to soft peaks", "data": { "quantity": "4" } },
+      { "labels": ["Ingredient"], "name": "Ghee/Shortening", "data": { "quantity": "30g" } },
+      { "labels": ["Ingredient"], "name": "Vanilla", "data": { "quantity": "1 tsp" } },
+      { "labels": ["Ingredient"], "name": "Milk or buttermilk", "data": { "quantity": "160g" } }
+    ]
+  }
+}

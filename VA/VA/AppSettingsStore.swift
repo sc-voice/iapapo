@@ -25,6 +25,26 @@ struct UserDefaultsSettings: AppSettings {
   /// Listen timeout in seconds when Settings has no value: one minute.
   static let defaultListenTimeout: Double = 60
 
+  /// UserDefaults key for the git user name used as the snapshot
+  /// commit author.
+  static let gitUserNameKey = "gitUserName"
+  /// UserDefaults key for the git user email used as the snapshot
+  /// commit author.
+  static let gitUserEmailKey = "gitUserEmail"
+  /// Snapshot commit author when both parts are stored, in "Name <email>" form.
+  /// Nil when either part is missing — the import flow asks once, then
+  /// stores.
+  var gitAuthor: String? {
+    let rawName = UserDefaults.standard
+      .string(forKey: Self.gitUserNameKey) ?? ""
+    let rawEmail = UserDefaults.standard
+      .string(forKey: Self.gitUserEmailKey) ?? ""
+    let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+    let email = rawEmail.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !name.isEmpty, !email.isEmpty else { return nil }
+    return "\(name) <\(email)>"
+  }
+
   var ambientWakeDb: Float {
     Float(UserDefaults.standard.object(forKey: Self.ambientWakeDbKey) as? Double
       ?? Self.defaultAmbientWakeDb)

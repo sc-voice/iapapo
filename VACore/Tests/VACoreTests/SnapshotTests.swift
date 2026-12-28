@@ -340,6 +340,29 @@ private func makeSnapshot(host: URL, seconds: Int = 1_700_000_100) throws -> (Sn
   #expect(throws: SnapshotError.hostNotConfigured) { try snapshot.initialize(host: host) }
 }
 
+@Test func initializeWithAuthorOverrideRecordsOverride() throws {
+  let host = try makeTempDir()
+  try git(["init", "-q", "-b", "main"], in: host)
+  // No identity anywhere: the host configures nothing and the commit below
+  // succeeds via the GIT_AUTHOR_* env vars (see gitEnv).
+  try write("alpha\n", to: "a.txt", in: host)
+  try git(["add", "-A"], in: host)
+  try git(["commit", "-q", "-m", "init"], in: host, env: gitDates(1_700_000_000))
+  let root = try makeTempDir().appendingPathComponent("sr")
+  let snapshot = Snapshot(root: root)
+  try snapshot.initialize(host: host, author: "Ada <ada@example.com>")
+  let data = try Data(contentsOf: root.appendingPathComponent(".snapshot/base.json"))
+  let state = try JSONDecoder().decode(SnapshotState.self, from: data)
+  #expect(state.author == "Ada <ada@example.com>")
+  #expect(state.branch == "main")
+}
+
+@Test func initializeRejectsBlankAuthorOverride() throws {
+  let host = try makeHost()
+  let snapshot = Snapshot(root: try makeTempDir().appendingPathComponent("sr"))
+  #expect(throws: SnapshotError.hostNotConfigured) { try snapshot.initialize(host: host, author: "  ") }
+}
+
 @Test func initializeWritesBaseJSONWithAuthorAndBranch() throws {
   let host = try makeHost()
   let (_, root) = try makeSnapshot(host: host)
@@ -350,6 +373,77 @@ private func makeSnapshot(host: URL, seconds: Int = 1_700_000_100) throws -> (Sn
   #expect(state.base == hostHead)
   #expect(state.author == snapAuthor)
   #expect(state.branch == "main")
+}
+
+// MARK: - SnapshotSwiftyGit (pure Swift path)
+
+@Test func swiftyGitBranchReturnsShortBranchName() throws {
+  let host = try makeHost()
+  let swifty = SnapshotSwiftyGit(host: host)
+  #expect(try swifty.branch() == "main")
+}
+
+@Test func swiftyGitBranchThrowsOnDetachedHead() throws {
+  let host = try makeHost()
+  try git(["checkout", "-q", "--detach", "HEAD"], in: host)
+  let swifty = SnapshotSwiftyGit(host: host)
+  #expect(throws: SnapshotError.hostNotOnBranch) { try swifty.branch() }
+}
+
+@Test func swiftyGitAuthorReadsRepoConfig() throws {
+  let host = try makeHost()
+  let swifty = SnapshotSwiftyGit(host: host)
+  #expect(try swifty.author() == snapAuthor)
+}
+
+@Test func swiftyGitAuthorThrowsWhenIdentityMissing() throws {
+  let host = try makeTempDir()
+  try git(["init", "-q", "-b", "main"], in: host)
+  try git(["config", "user.name", ""], in: host)
+  try git(["config", "user.email", ""], in: host)
+  let swifty = SnapshotSwiftyGit(host: host)
+  #expect(throws: SnapshotError.hostNotConfigured) { try swifty.author() }
+}
+
+@Test func swiftyGitHeadCommitIDMatchesGit() throws {
+  let host = try makeHost()
+  let swifty = SnapshotSwiftyGit(host: host)
+  let head = try git(["rev-parse", "HEAD"], in: host)
+  #expect(try swifty.headCommitID() == head)
+}
+
+@Test func swiftyGitHeadCommitIDThrowsWhenNoCommit() throws {
+  let host = try makeTempDir()
+  try git(["init", "-q", "-b", "main"], in: host)
+  let swifty = SnapshotSwiftyGit(host: host)
+  #expect(throws: SnapshotError.gitCommandFailed("host has no commit")) {
+    try swifty.headCommitID()
+  }
+}
+
+@Test func swiftyGitReadObjectReadsCommit() throws {
+  let host = try makeHost()
+  let swifty = SnapshotSwiftyGit(host: host)
+  let head = try swifty.headCommitID()
+  let content = try swifty.readObject(head, kind: "commit")
+  #expect(String(decoding: content, as: UTF8.self).contains("tree "))
+}
+
+@Test func swiftyGitUncommittedFilesDetectsChanges() throws {
+  let host = try makeHost()
+  try write("changed\n", to: "a.txt", in: host)
+  try write("new\n", to: "new.txt", in: host)
+  let swifty = SnapshotSwiftyGit(host: host)
+  #expect(try swifty.uncommittedFiles() == ["a.txt", "new.txt"])
+}
+
+@Test func swiftyGitUncommittedFilesThrowsWhenNoCommit() throws {
+  let host = try makeTempDir()
+  try git(["init", "-q", "-b", "main"], in: host)
+  let swifty = SnapshotSwiftyGit(host: host)
+  #expect(throws: SnapshotError.gitCommandFailed("host has no commit")) {
+    try swifty.uncommittedFiles()
+  }
 }
 
 @Test func commitHandlesLargeFiles() throws {
@@ -1170,4 +1264,28 @@ func mergeBackRefreshFailureRemovesCreatedFiles() throws {
   // Nothing was merged: the host and the SR are both unchanged.
   #expect(try git(["rev-parse", "HEAD"], in: host) == hostHead)
   #expect(try read(".snapshot/HEAD", in: root) == srHead + "\n")
+}
+
+// MARK: - SnapshotSwiftyGit (pure-Swift iOS backend)
+
+@Test func snapshotSwiftyGitReportsCleanHost() throws {
+  let host = try makeHost()
+  let git = SnapshotSwiftyGit(host: host)
+  #expect(try git.uncommittedFiles().isEmpty)
+  #expect(try git.existingOperationMarkers().isEmpty)
+}
+
+@Test func snapshotSwiftyGitReportsUncommittedFiles() throws {
+  let host = try makeHost()
+  try write("dirty\n", to: "c.txt", in: host)
+  try write("changed\n", to: "a.txt", in: host)
+  let git = SnapshotSwiftyGit(host: host)
+  #expect(try git.uncommittedFiles() == ["a.txt", "c.txt"])
+}
+
+@Test func snapshotSwiftyGitReportsOperationMarkers() throws {
+  let host = try makeHost()
+  try write("", to: ".git/MERGE_HEAD", in: host)
+  let git = SnapshotSwiftyGit(host: host)
+  #expect(try git.existingOperationMarkers() == ["MERGE_HEAD"])
 }

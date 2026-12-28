@@ -39,13 +39,16 @@ let package = Package(
     dependencies: [
         // Argument parsing for the zid CLI.
         .package(url: "https://github.com/apple/swift-argument-parser", from: "1.5.0"),
+        // JSON Schema validation of the graph document formats (load, not generate).
+        .package(url: "https://github.com/ajevans99/swift-json-schema", from: "0.13.2"),
     ],
     targets: [
         // Targets are the basic building blocks of a package, defining a module or a test suite.
         // Targets can depend on other targets in this package and products from dependencies.
         .target(
             name: "VACore",
-            resources: [.copy("Resources/wakenet.mlmodelc")]
+            dependencies: [.product(name: "JSONSchema", package: "swift-json-schema")],
+            resources: [.copy("Resources/wakenet.mlmodelc"), .copy("Resources/tree-schema.json")]
         ),
         // On-device speech transcription. Kept apart from VACore so VACore has no Speech dependency.
         .target(
@@ -107,6 +110,14 @@ let package = Package(
         .testTarget(
             name: "VAValidationTests",
             dependencies: ["VACore"]
+        ),
+        // Smoke test: the JSON Schema validator can load and validate the graph document formats.
+        .testTarget(
+            name: "GraphSchemaSmokeTests",
+            dependencies: [
+                "VACore",
+                .product(name: "JSONSchema", package: "swift-json-schema"),
+            ]
         ),
     ]
 )

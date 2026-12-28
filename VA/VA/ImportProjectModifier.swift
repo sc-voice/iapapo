@@ -31,6 +31,19 @@ struct ImportProjectModifier: ViewModifier {
           onCancel: { importProject.cancelName() },
         )
       }
+      .sheet(isPresented: Binding(
+        get: { importProject.pendingIdentityHost != nil },
+        set: { if !$0 { importProject.cancelIdentity() } },
+      )) {
+        ImportProjectIdentitySheet(
+          initialName: importProject.pendingIdentityPrefill?.name ?? "",
+          initialEmail: importProject.pendingIdentityPrefill?.email ?? "",
+          onConfirm: { name, email in
+            importProject.confirmIdentity(name: name, email: email)
+          },
+          onCancel: { importProject.cancelIdentity() },
+        )
+      }
       .alert(
         "Import Project",
         isPresented: Binding(

@@ -467,7 +467,7 @@ private func everything() throws -> PredicateGraph {
   #expect(decoded.nodes.first?.data == [:])
 }
 
-/// Loads `graph/samples/outline.json` from the repo root and checks that it
+/// Loads `graph/samples/md-outline.json` from the repo root and checks that it
 /// survives `toGraph()` and `fromGraph()` with every node and edge intact.
 /// `slug` is not compared: `Node.encode` does not write it, so it is dropped.
 @Test func outlineSampleRoundTrips() async throws {
@@ -476,7 +476,7 @@ private func everything() throws -> PredicateGraph {
     .deletingLastPathComponent() // Tests
     .deletingLastPathComponent() // VACore
     .deletingLastPathComponent() // repo root
-    .appendingPathComponent("graph/samples/outline.json")
+    .appendingPathComponent("graph/samples/md-outline.json")
   let original = try GraphSnapshot.fromString(String(contentsOf: url, encoding: .utf8))
 
   let restored = try await original.toGraph()

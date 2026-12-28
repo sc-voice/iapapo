@@ -76,7 +76,7 @@ The SR holds the working files plus a `.snapshot/` directory:
 
 ### CC: Setup (Mac, once)
 - CC1: The user runs `snapshot init <host-path>` from an empty iCloud Drive folder.
-- CC2: `initialize(host:)` requires a clean HGR on a named branch with a configured identity.
+- CC2: `initialize(host:)` requires a clean HGR on a named branch. The library reads the author from the host; the VA supplies the author from its settings instead (ECAB7). Identity is handled only at initialize.
 - CC3: It copies the HGR's HEAD files into the SR and writes `.snapshot/`. Untracked and ignored files are not copied. The HGR is only read.
 - CC4: Re-running does nothing.
 
@@ -142,6 +142,11 @@ Prototypes will be used to validate specific design issues.
 
 Validate that the VA/Mac can create a Snapshot in iCloud Drive for a user-given project: the project semantics (user-picked vs VA-created), where the SR lives. (required for EA3/EA4)
 
+Findings (import prototype, 2026-12-26):
+- The VA app is iOS/iPadOS, so `Snapshot` uses the pure-Swift backend (`SnapshotSwiftyGit`): it reads the host's identity only from the host's own `.git/config`, never from the global config (unavailable in the app sandbox). A host whose identity lives only in the global config or in the HEAD commit/reflog is refused as "no configured identity".
+- The identity is available on the host: the global `~/.gitconfig`, the reflog `.git/logs/HEAD`, and the HEAD commit's `author` line (copied verbatim into the SR). The backend need not consult any of them — the VA supplies the author from settings.
+- Multi-author hosts: reading the last commit's author would silently record the wrong identity, so identity is not read from the host's history at all — the user confirms `gitUserName`/`gitUserEmail` once and the app reuses them.
+
 #### ECAA: User Story
 
 - ECAA1: MacOS VA users clicks Import Project in the File menu, which opens a folder selection dialog that allows user to select a project folder to import.
@@ -155,8 +160,9 @@ Decisions to be made before ECAA can be implemented:
 - ECAB2: branded folder name and hierarchy — the branded folder hierarchy is `IaPapo/Snapshots` under iCloud Drive root, visible to the user; the VA creates it on demand per ECAA2, and the SR lives in it as `<host project name>` by default (or a user-chosen name per ECAB3).
 - ECAB3: SR naming and collisions — the SR defaults to the host project name; if that name is taken (by any folder, Snapshot or not), the user is offered a different SR name rather than a refusal. Renaming is safe because `.snapshot/base.json` records the host path — the SR's identity is its host, not its folder name. Importing the same host twice is still disallowed.
 - ECAB4: "if necessary" semantics — the branded folder hierarchy (`IaPapo/Snapshots`) is created only when absent; it is never reused to overwrite or merge into an existing SR, and a duplicate import is disallowed per ECAB3.
-- ECAB5: host semantics — the imported folder must be a git repository: clean, on a named branch, with a configured identity. Non-git folders are refused with a clear message, surfaced per ECAB6.
-- ECAB6: error surface — import is blocked with a message: the SR is not created (the library cleans up partial inits), the VA shows a plain-language explanation of what to fix, and the user fixes the host and re-imports. Cancel import and remove incomplete snapshot.
+- ECAB5: host semantics — the imported folder must be a git repository: clean, on a named branch. It need not have a configured identity: the VA supplies the author from its stored `gitUserName`/`gitUserEmail` (ECAB7), confirmed once and reused across every repo. Non-git folders are refused with a clear message, surfaced per ECAB6.
+- ECAB6: error surface — import is blocked with a message: the SR is not created (the library cleans up partial inits), the VA shows a plain-language explanation of what to fix, and the user fixes the host and re-imports. Cancel import and remove incomplete snapshot. A missing stored identity is not a refusal: the VA asks for `gitUserName`/`gitUserEmail` once, stores them, and proceeds.
+- ECAB7: identity source — the author recorded in `base.json` comes from the VA's settings (`gitUserName`, `gitUserEmail` in the app's settings), not from the host's config, commit or reflog. The Settings tab carries the two fields; the user confirms once, and every import reuses them. This answers the multi-author-repo caution by explicit user choice rather than by reading the host's history. Identity is handled only at initialize: the recorded author is what later commits reuse, and the merge-back precheck keeps its own check against the host's current configured identity.
 
 ## Z: End Matter
 

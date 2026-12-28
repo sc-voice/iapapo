@@ -63,7 +63,7 @@ The Snapshot library is inteneded for iOS application use without git.
 
 ### CB: Methods
 
-- CB1: `initialize(host: URL) throws`: creates `.snapshot/` in `root` from the host's HEAD commit. Reads the host identity and branch, and writes `HEAD` and `base.json`. Idempotent when `.snapshot/` exists. The host is read only.
+- CB1: `initialize(host: URL, author: String? = nil) throws`: creates `.snapshot/` in `root` from the host's HEAD commit. Reads the host branch; reads the host identity and records it as the author, or records `author` when given. Writes `HEAD` and `base.json`. Idempotent when `.snapshot/` exists. The host is read only.
 - CB2: `commit(_ message: String) throws -> String`: records the whole folder as a commit on top of HEAD and returns the new commit ID. Throws `nothingToCommit` when the folder matches HEAD.
 - CB3: `status() throws -> [Change]`: compares the folder with HEAD, sorted by path. Writes nothing.
 - CB4: `log() throws -> [CommitInfo]`: commits from HEAD back to the base commit, newest first.

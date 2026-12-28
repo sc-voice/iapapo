@@ -31,7 +31,7 @@ The target user is a low-vision knowledge worker who conceives of knowledge as a
 | `VACore/` | Swift package: `VACore`, `VACoreSpeech`, CLIs, tests |
 | `doc/` | design docs, `<zid prefix>-Title.md` |
 | `scripts/` | wake-word training and evaluation (shell, `scripts/python/`), voice helpers |
-| `graph/` | graph schema and samples (recipe, outline) |
+| `graph/` | graph schema and samples (recipe, tree, outline) |
 | `models/` | archived wake-word runs |
 | `media/` | cues, wake-word audio, attribution |
 | `grafty/`, `pi/`, `test/` | schema, pi extensions, fixtures |
@@ -47,9 +47,9 @@ All files are in `VACore/Sources/VACore/`.
 | Chat | `ChatTurn`, `ReplyParts`, `InlineLatex`, `PromptClass` | turn status, reply text and math |
 | LLM | `LLMClient`, `LLMProvider`, `LLMModel`, `LLMModelDiscovery`, `OpenAICompletionsClient`, `SSEStreamParser`, `AppleFoundationModelsClient`, `AppleSummarizer`, `JSONValue` | Apple models and OpenAI-compatible servers |
 | Wake word | `Resampler`, `ArrayResampler`, `HopCutter`, `SlidingWindow`, `LogMel`, `WakeScorer`, `WakeMonitor`, `WakeEventRule`, `WAVStreamer` (test helper) | 48 kHz audio to wake scores and events |
-| Graph | `Graph`, `InMemoryGraph`, `NodeFilter`, `PredicateGraph`, `Outline`, `MarkdownIngester`, `Lemmatizer` | graph model, queries, Markdown ingestion |
+| Graph | `Graph`, `InMemoryGraph`, `NodeFilter`, `PredicateGraph`, `Outline`, `MarkdownIngester`, `TreeGraph`, `TreeGraphIngester`, `Lemmatizer` | graph model, queries, Markdown and TreeGraph ingestion |
 | IDs | `ZUID`, `OPB64`, `OPB63_64` | UUIDv7 with a base-63 text form |
-| Snapshot | `Snapshot` | git-format history of one folder, merge-back to a Git repo |
+| Snapshot | `Snapshot`, `SnapshotGit`, `SnapshotGitMac`, `SnapshotSwiftyGit` | git-format history of one folder, merge-back to a Git repo |
 | Other | `AppSettings`, `VALogger` | settings protocol, tagged logging |
 
 - C1: Conversation states are `inactive`, `idle`, `listening`, `thinking`, `speaking`.
@@ -66,7 +66,7 @@ All files are in `VA/VA/`.
 | Chat display | `ChatTurnView`, `MathBlockView`, `TextMetrics`, `VAStyle` |
 | LLM setup | `LLMProviderSheet`, `LLMProviderStore` (keys in Keychain) |
 | Wake word | `WakeScoreModel`, `WakeHistoryView`, `LevelRing`, `TrainingWizard`, `AudioSampleView`, `WakeWordSamples` |
-| Graph UI | `OutlineSidebar` (bundled `outline.json`), `A2Surface` |
+| Graph UI | `OutlineSidebar` (bundled `app-ux-tree.json`), `A2Surface` |
 | Other | `AppSettingsStore`, `EventLog`, `Attribution`, `Version` (set by the build; do not edit) |
 
 ## E: Tools and Build
@@ -109,6 +109,8 @@ Paths are `doc/<name>.md`.
 | Graph | `07XKsd-Graph-Search-with-Lemmas` | search rules |
 | Graph | `07XQab-Graph-Artifact-Ingestion` | Markdown to graph |
 | Graph | `07XQ0b-Neo4j-Relate-GraphStore` | store trial |
+| Graph | `07XwAT-Graph-API` | the graph model public API (reference) |
+| Graph | `07XwJj-TreeGraph-API` | the TreeGraph format public API (reference) |
 | UI | `07XLkJ-WorkGraph-as-the-new-Chat` | WorkGraph proposal |
 | UI | `07XLcv-A2UI-Google-Agentic-UI`, `07XLe2-A2UI-for-Graph-Models` | A2UI analysis |
 | UI | `07XZzo-NavigationSplitView-with-Outline` | three-column layout |
@@ -117,7 +119,7 @@ Paths are `doc/<name>.md`.
 | Snapshot | `07XtSM-Snapshot-iCloud` | iCloud sync design |
 | Snapshot | `07XqGw-File-Sharing-Investigation` | transport options |
 | IDs | `07XNJx-ZUID-A-FuzzyID-for-Humans` | ZUID |
-| Templates | `07XkU6-Markdown-Template`, `07Xta7-Markdown-Design-Template` | document layouts |
+| Templates | `07XkU6-Markdown-Template`, `07Xta7-Markdown-Design-Template`, `07Xw8f-API-Reference-Template` | document layouts |
 
 ## Z: End Matter
 

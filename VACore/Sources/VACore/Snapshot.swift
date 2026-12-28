@@ -641,8 +641,8 @@ extension CommitRecord {
 ///
 /// The constructor only stores the parameters; all I/O happens in `initialize(host:)`
 /// and later methods. The author and the branch are read from the HGR at `initialize(host:)`
-/// and recorded in `base.json`. The host is only needed for `initialize(host:)` and
-/// merge-back()/sync(); the other commands never read it.
+/// (or the author is given by the caller) and recorded in `base.json`. The host is only
+/// needed for `initialize(host:)` and merge-back()/sync(); the other commands never read it.
 public final class Snapshot {
   /// The snapshot folder (SR). Must not overlap the host: neither path is
   /// inside the other.
@@ -662,27 +662,39 @@ public final class Snapshot {
     }
 
   /// Creates `.snapshot/` in `root` from the host's HEAD commit: reads the HGR's
-  /// identity and branch, copies its objects, checks out its files with their modes,
+  /// branch, copies its objects, checks out its files with their modes,
   /// and writes `HEAD` and `base.json` (host path, base commit ID, author and branch).
   /// Idempotent: does nothing if `.snapshot/` exists. On failure, leaves `root` as it was.
   /// - Parameter host: clean host git repository (HGR); read-only.
+  /// - Parameter author: when given, recorded in `base.json` instead of the host's
+  ///   configured identity, so the host need not carry a `[user]` section.
   /// - Throws: `rootOverlapsHost`, `rootNotEmpty`, `unableToProcessGitRepository`, `hostNotClean`,
   ///   `hostNotOnBranch`, `hostNotConfigured`, `gitCommandFailed`.
-  public func initialize(host: URL) throws {
-    let fm = FileManager.default
-    guard !fm.fileExists(atPath: snapshotDir.path) else { return }
-    try checkPlacement(host: host)
-    try checkHost(host: host)
-    let identity = try readIdentity(host: host)
-    let rootExisted = fm.fileExists(atPath: root.path)
-    try fm.createDirectory(at: root, withIntermediateDirectories: true)
-    do {
-      try copyHead(host: host, author: identity.author, branch: identity.branch)
-    } catch {
-      discardPartialInit(removeRoot: !rootExisted)
-      throw error
-    }
+public func initialize(host: URL, author: String? = nil) throws {
+  let fm = FileManager.default
+  guard !fm.fileExists(atPath: snapshotDir.path) else { return }
+  try checkPlacement(host: host)
+  let hostGit = makeSnapshotGit(host: host)
+  defer { hostGit.close() }
+  try checkHost(host: host, git: hostGit)
+  let branch = try hostGit.branch()
+  let recordedAuthor: String
+  if let author {
+    let trimmed = author.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { throw SnapshotError.hostNotConfigured }
+    recordedAuthor = trimmed
+  } else {
+    recordedAuthor = try hostGit.author()
   }
+  let rootExisted = fm.fileExists(atPath: root.path)
+  try fm.createDirectory(at: root, withIntermediateDirectories: true)
+  do {
+    try copyHead(host: host, author: recordedAuthor, branch: branch, git: hostGit)
+  } catch {
+    discardPartialInit(removeRoot: !rootExisted)
+    throw error
+  }
+}
 
   /// Records the folder as a commit on top of `HEAD` and moves `HEAD` to it.
   /// - Returns: the new commit ID.
@@ -774,8 +786,10 @@ public final class Snapshot {
     // Clean check: the SR must be clean and the HGR must be clean, with the recorded identity.
     let srChanges = try status()
     guard srChanges.isEmpty else { throw SnapshotError.snapshotNotClean }
-    try checkHost(host: hostRootURL)
-    let identity = try readIdentity(host: hostRootURL)
+    let hostGit = makeSnapshotGit(host: hostRootURL)
+    defer { hostGit.close() }
+    try checkHost(host: hostRootURL, git: hostGit)
+    let identity = try readIdentity(git: hostGit)
     guard identity.author == state.author else { throw SnapshotError.identityMismatch }
     guard identity.branch == state.branch else { throw SnapshotError.branchMismatch }
 
@@ -1126,80 +1140,57 @@ public final class Snapshot {
 
   /// Checks that `host` is a git repository (`.git` present) with no changes or operation in progress.
   private func checkHost(host: URL) throws {
+    try checkHost(host: host, git: makeSnapshotGit(host: host))
+  }
+
+  private func checkHost(host: URL, git: any SnapshotGit) throws {
     let gitDir = host.appendingPathComponent(".git")
     guard FileManager.default.fileExists(atPath: gitDir.path) else {
       throw SnapshotError.unableToProcessGitRepository("no .git folder found at \(host.path)")
     }
-    let dirty = try Git.run(["status", "--porcelain=v1", "--untracked-files=all"], in: host)
+    let dirty = try git.uncommittedFiles()
     guard dirty.isEmpty else {
-      let files = dirty.split(separator: "\n")
-        .map { (line: Substring) in String(line.dropFirst(min(3, line.count))) }
-        .filter { !$0.isEmpty }
-      let names = files.prefix(3).joined(separator: ", ")
-      let reason = files.count > 3
-        ? "\(files.count) uncommitted files: \(names), …"
-        : "\(files.count) uncommitted file\(files.count == 1 ? "" : "s"): \(names)"
+      let names = dirty.prefix(3).joined(separator: ", ")
+      let reason = dirty.count > 3
+        ? "\(dirty.count) uncommitted files: \(names), …"
+        : "\(dirty.count) uncommitted file\(dirty.count == 1 ? "" : "s"): \(names)"
       throw SnapshotError.hostNotClean(reason)
     }
-    for marker in Self.operationMarkers {
-      let path = try Git.run(["rev-parse", "--git-path", marker], in: host)
-        .trimmingCharacters(in: .whitespacesAndNewlines)
-      if FileManager.default.fileExists(atPath: URL(fileURLWithPath: path, relativeTo: host).path) {
-        throw SnapshotError.hostNotClean("operation in progress: \(marker)")
-      }
+    let markers = try git.existingOperationMarkers()
+    guard markers.isEmpty else {
+      throw SnapshotError.hostNotClean("operation in progress: \(markers[0])")
     }
   }
 
-  /// Reads the HGR's identity (`git config user.name`/`user.email`, in the form
-  /// `Name <email>`) and its branch (`git symbolic-ref --short HEAD`).
-  private func readIdentity(host: URL) throws -> (author: String, branch: String) {
-    let branch = (try? Git.run(["symbolic-ref", "--short", "HEAD"], in: host))?
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-    guard let branch, !branch.isEmpty else { throw SnapshotError.hostNotOnBranch }
-    let name = (try? Git.run(["config", "user.name"], in: host))?
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-    let email = (try? Git.run(["config", "user.email"], in: host))?
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-    guard let name, !name.isEmpty, let email, !email.isEmpty else {
-      throw SnapshotError.hostNotConfigured
-    }
-    return (author: "\(name) <\(email)>", branch: branch)
+  /// Reads the HGR's author and branch via the platform's git surface.
+  private func readIdentity(git: any SnapshotGit) throws -> (author: String, branch: String) {
+    (author: try git.author(), branch: try git.branch())
   }
-
-  /// Git's per-operation state files and directories in the git directory.
-  private static let operationMarkers = [
-    "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "BISECT_LOG",
-    "REBASE_HEAD", "rebase-merge", "rebase-apply",
-  ]
 
   /// Copies the host's HEAD commit, its trees and blobs into the SR, and writes `HEAD` and `base.json`.
-  private func copyHead(host: URL, author: String, branch: String) throws {
+  private func copyHead(host: URL, author: String, branch: String, git: any SnapshotGit) throws {
     try FileManager.default.createDirectory(at: objectsDir, withIntermediateDirectories: true)
-    let head = try Git.run(["rev-parse", "--verify", "HEAD^{commit}"], in: host)
-      .trimmingCharacters(in: .whitespacesAndNewlines)
-    guard isObjectID(head) else { throw SnapshotError.gitCommandFailed("host has no commit") }
-    let batch = try CatFileBatch(host: host)
-    defer { batch.close() }
-    let commitContent = try batch.read(head, kind: "commit")
+    let head = try git.headCommitID()
+    let commitContent = try git.readObject(head, kind: "commit")
     try store.writeIfMissing(id: head, kind: "commit", content: commitContent)
     let tree = try parseCommit(id: head, content: commitContent).tree
-    try copyTree(tree, into: root, batch: batch)
+    try copyTree(tree, into: root, git: git)
     try writeHead(head)
     try JSONEncoder().encode(SnapshotState(host: host.path, base: head, author: author, branch: branch))
       .write(to: baseURL, options: .atomic)
   }
 
   /// Copies one tree into the SR's store and checks its files out into `dir`.
-  private func copyTree(_ id: String, into dir: URL, batch: CatFileBatch) throws {
-    let content = try batch.read(id, kind: "tree")
+  private func copyTree(_ id: String, into dir: URL, git: any SnapshotGit) throws {
+    let content = try git.readObject(id, kind: "tree")
     try store.writeIfMissing(id: id, kind: "tree", content: content)
     for entry in try parseTree(content) {
       let url = dir.appendingPathComponent(entry.name)
       if entry.isTree {
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
-        try copyTree(entry.id, into: url, batch: batch)
+        try copyTree(entry.id, into: url, git: git)
       } else {
-        let blob = try batch.read(entry.id, kind: "blob")
+        let blob = try git.readObject(entry.id, kind: "blob")
         try store.writeIfMissing(id: entry.id, kind: "blob", content: blob)
         try checkout(blob, mode: entry.mode, to: url)
       }
