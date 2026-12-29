@@ -70,6 +70,8 @@ public struct VANoun: Hashable, Sendable {
   public static let clarifyRequested = VANoun("clarifyRequested")
   /// Something needs the user's attention, but nothing has failed.
   public static let attentionNeeded = VANoun("attentionNeeded")
+  /// A watched directory changed and the graph was updated to match.
+  public static let directoryChanged = VANoun("directoryChanged")
 }
 
 /// One event in the form `{ action, noun, value }`. Direction comes from the

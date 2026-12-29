@@ -50,7 +50,7 @@ All files are in `VACore/Sources/VACore/`.
 | Graph | `Graph`, `InMemoryGraph`, `NodeFilter`, `PredicateGraph`, `Outline`, `MarkdownIngester`, `RootedTree`, `Lemmatizer` | graph model, queries, Markdown and RootedTree ingestion |
 | IDs | `ZUID`, `OPB64`, `OPB63_64` | UUIDv7 with a base-63 text form |
 | Snapshot | `Snapshot`, `SnapshotGit`, `SnapshotGitMac`, `SnapshotSwiftyGit` | git-format history of one folder, merge-back to a Git repo |
-| Other | `AppSettings`, `VALogger` | settings protocol, tagged logging |
+| Other | `AppSettings`, `VALogger`, `DirectoryGraph` | settings protocol, tagged logging, live directory-to-graph projection |
 
 - C1: Conversation states are `inactive`, `idle`, `listening`, `thinking`, `speaking`.
 - C2: `InMemoryGraph` is the only graph store implemented; SQLite and Relate are planned.
@@ -66,7 +66,7 @@ All files are in `VA/VA/`.
 | Chat display | `ChatTurnView`, `MathBlockView`, `TextMetrics`, `VAStyle` |
 | LLM setup | `LLMProviderSheet`, `LLMProviderStore` (keys in Keychain) |
 | Wake word | `WakeScoreModel`, `WakeHistoryView`, `LevelRing`, `TrainingWizard`, `AudioSampleView`, `WakeWordSamples` |
-| Graph UI | `OutlineSidebar` (bundled `app-ux-tree.json`), `A2Surface` |
+| Graph UI | `OutlineSidebar` + `OutlineModel` (static `app-ux-tree.json` chrome over a live `DirectoryGraph` of the Snapshots folder), `A2Surface` |
 | Other | `AppSettingsStore`, `EventLog`, `Attribution`, `Version` (set by the build; do not edit) |
 
 ## E: Tools and Build

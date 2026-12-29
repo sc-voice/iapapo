@@ -10,6 +10,12 @@ public struct OutlineItem: Identifiable, Equatable, Sendable {
   public var children: [OutlineItem]?
 
   public var id: [ZUID] { path }
+
+  public init(path: [ZUID], node: Node, children: [OutlineItem]? = nil) {
+    self.path = path
+    self.node = node
+    self.children = children
+  }
 }
 
 /// Outline projections over a `Graph`. The outline is a tree of paths:
