@@ -7,8 +7,9 @@
     ],
     "name": "Home",
     "children": [
-      { "labels": [ "Settings" ], "name": "Settings" },
-      { "labels": [ "Projects" ], "name": "Project Snapshots" },
+      { "zuid":"07XylihHTJwASUvaJvijPv", "labels": [ "Chat" ], "name": "Chats" },
+      { "zuid":"07XylQffsJeBfQRHQuz9jI", "labels": [ "Settings" ], "name": "Settings" },
+      { "zuid":"07Xylq5Y5jjCMB4gUAo55q", "labels": [ "Projects" ], "name": "Project Snapshots" },
       {
         "labels": [
           "Markdown"

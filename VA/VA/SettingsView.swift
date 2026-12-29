@@ -39,6 +39,9 @@ enum SettingsSection: Hashable {
 /// Settings screen: voice selection grouped by quality, with a preview button
 /// per voice.
 struct SettingsView: View {
+  /// The outline leaf that routes to this screen. Pinned by the app-ux-tree
+  /// ingestion.
+  static let viewZUID = try! ZUID.fromString("07XylQffsJeBfQRHQuz9jI")
   @AppStorage(UserDefaultsSettings.voiceIdentifierKey) private var voiceID = ""
   @AppStorage(UserDefaultsSettings.ambientWakeDbKey) private var ambientWakeDb =
     UserDefaultsSettings.defaultAmbientWakeDb

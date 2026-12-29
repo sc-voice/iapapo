@@ -120,6 +120,7 @@ Paths are `doc/<name>.md`.
 | Snapshot | `07XqGw-File-Sharing-Investigation` | transport options |
 | IDs | `07XNJx-ZUID-A-FuzzyID-for-Humans` | ZUID |
 | Templates | `07XkU6-Markdown-Template`, `07Xta7-Markdown-Design-Template`, `07Xw8f-API-Reference-Template` | document layouts |
+| Voice pipeline | `07Xypl-Voice-Service-API` | VoiceService public API |
 
 ## Z: End Matter
 

@@ -27,7 +27,15 @@ struct VAApp: App {
       NavigationSplitView {
         OutlineSidebar()
       } detail: {
-        ContentView()
+        if outlineModel.currentRow?.last == ChatView.viewZUID {
+          ChatScreen()
+        } else if outlineModel.currentRow?.last == SettingsView.viewZUID {
+          SettingsView()
+        } else if voiceAgent.currentProject != nil {
+          ProjectView()
+        } else {
+          ContentView()
+        }
       }
     }
     .commands {

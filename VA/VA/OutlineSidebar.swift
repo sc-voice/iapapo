@@ -18,6 +18,7 @@ struct OutlineSidebar: View {
         .vaStyle(.content)
     }
     .navigationTitle("Outline")
+    .onChange(of: outlineModel.currentRow) { _, _ in updateCurrentProject() }
     .task { await outlineModel.start() }
     .overlay {
       if outlineModel.roots.isEmpty {
@@ -38,5 +39,27 @@ struct OutlineSidebar: View {
         }
       }
     }
+  }
+  /// Mirrors the selected row into `voiceAgent.currentProject`: the row's name
+  /// when it is a project (a direct child of the Projects section), else nil.
+  private func updateCurrentProject() {
+    guard let row = outlineModel.currentRow,
+          let item = projectItem(for: row) else {
+      voiceAgent.currentProject = nil
+      return
+    }
+    voiceAgent.currentProject = item.node.name.isEmpty ? "\(item.node.zuid)" : item.node.name
+  }
+
+  /// The project row for `row`, or nil when `row` is not a direct child of the
+  /// Projects section.
+  private func projectItem(for row: [ZUID]) -> OutlineItem? {
+    for section in outlineModel.roots
+    where section.node.labels.contains("Projects") {
+      for child in section.children ?? [] where child.path == row {
+        return child
+      }
+    }
+    return nil
   }
 }

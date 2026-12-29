@@ -11,6 +11,9 @@ import Observation
 public final class VAAgent {
   /// The conversation state after the last input event.
   public private(set) var state: VAState = .inactive
+  /// The name of the project selected in the outline sidebar, or nil when the
+  /// selection is not a project. Set by the outline sidebar.
+  public var currentProject: String?
   private let actors: [any VAActor]
   /// The primary input stream, created with the agent. `send` yields into it.
   private let inputStream: VAEventStream
