@@ -14,7 +14,7 @@ zuid: 07Xy0VkV4gPBaihVjiAf2X
 
 ## A: Overview
 
-`DirectoryGraph` is the live projection of a directory onto an `InMemoryGraph`: one node per directory and file, one `contains` edge from each parent to each child, kept in sync by a foreground-only poll loop. It is the class the app holds for the directory behind the current project leaf in the outline sidebar.
+`DirectoryGraph` is the live projection of a directory onto an `InMemoryGraph`: one node per directory and file, one `contains` edge from each parent to each child, kept in sync by a foreground-only poll loop. It is the class the app holds over the iCloud Snapshots folder behind the outline sidebar's Projects section.
 
 It is a **live projection, not a store**. The graph is the directory's truth, reconciled incrementally on each scan — a changed file costs one node update, not a rebuild. The `Graph` conformance delegates to the internal graph, so mutations work locally but are **in-flight and non-durable**: the next reconcile overwrites or deletes them to match the directory.
 
@@ -42,7 +42,7 @@ The class exists: it was renamed from `DirectoryWatcher` and now exposes the `Gr
 **Decisions made:**
 - AB5: Live projection, incremental reconcile — never rebuild the graph on a change.
 - AB6: Mutable via delegation; documented as in-flight/non-durable.
-- AB7: Foreground-only polling; the app starts only the active project's graph and stops the others.
+- AB7: Foreground-only polling; the app holds a single `DirectoryGraph` over the iCloud Snapshots folder, started by `OutlineModel` and stopped by `stop()`. Per-project graphs and stop-others are not implemented yet.
 - AB8: One `contains` edge type; the tree is the graph's contains-edges rendered (no separate RootedTree artifact).
 - AB9: No `FileTree` — the live projection is the only class.
 
@@ -63,7 +63,7 @@ None — `DirectoryGraph` is a library, not a CLI.
 - CA3: `root: URL` — the directory being tracked.
 - CA4: `graph: InMemoryGraph` — the live projection, **private**; the app queries it via the `Graph` conformance.
 - CA5: `events: VAEventStream` — the stream of change events emitted when a pass changes the graph. Finished by `stop()`.
-- CA6: `lastError: DirectoryGraphError?` — `private(set)`; the error of the most recent failed pass, if any.
+- CA6: `lastError: DirectoryGraphError?` — `private(set)`; the error of the most recent failed pass, cleared on a successful pass.
 
 ### CB: Methods
 

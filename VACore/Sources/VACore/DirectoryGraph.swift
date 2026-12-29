@@ -95,14 +95,21 @@ public actor DirectoryGraph: Graph {
   /// Used by tests and by the loop.
   @discardableResult
   public func scanOnce() async throws -> Bool {
-    try await reconcile()
+    do {
+      let changed = try await reconcile()
+      lastError = nil
+      return changed
+    } catch {
+      lastError = error as? DirectoryGraphError
+      throw error
+    }
   }
 
   private func runLoop() async {
     while !Task.isCancelled {
       if isForeground {
         do {
-          if try await reconcile() {
+          if try await scanOnce() {
             eventsContinuation.yield(VAEvent(
               action: .done,
               noun: .directoryChanged,
@@ -110,7 +117,7 @@ public actor DirectoryGraph: Graph {
             ))
           }
         } catch {
-          lastError = error as? DirectoryGraphError
+          // lastError is set by scanOnce; keep polling.
         }
       }
       try? await Task.sleep(for: config.interval)
