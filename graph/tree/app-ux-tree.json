@@ -7,12 +7,8 @@
     ],
     "name": "Home",
     "children": [
-      {
-        "labels": [
-          "Projects"
-        ],
-        "name": "Project Snapshots"
-      },
+      { "labels": [ "Settings" ], "name": "Settings" },
+      { "labels": [ "Projects" ], "name": "Project Snapshots" },
       {
         "labels": [
           "Markdown"

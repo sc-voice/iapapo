@@ -18,6 +18,8 @@ final class OutlineModel {
   private(set) var roots: [OutlineItem] = []
   /// A user-facing failure message, or nil when healthy.
   private(set) var failureMessage: String?
+  /// The selected row's path (chain of ZIDs from the section root), or nil.
+  var currentRow: [ZUID]?
 
   /// The live graph over the Snapshots folder; nil when iCloud is unavailable.
   private let directoryGraph: DirectoryGraph?
@@ -125,6 +127,18 @@ final class OutlineModel {
       failureMessage = "The outline could not be read."
       VALogger.log.error("outline: refresh failed: \(error)")
     }
+    if let cur = currentRow, !pathExists(cur, in: roots) {
+      currentRow = nil
+    }
+  }
+
+  /// Whether `path` appears anywhere in the rendered roots.
+  private func pathExists(_ path: [ZUID], in items: [OutlineItem]) -> Bool {
+    for item in items {
+      if item.path == path { return true }
+      if let children = item.children, pathExists(path, in: children) { return true }
+    }
+    return false
   }
 
   /// Re-roots an item's path under its static section so disclosure state

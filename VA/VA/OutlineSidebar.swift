@@ -6,7 +6,14 @@ import VACore
 /// once; the Projects section's children come from the live DirectoryGraph.
 struct OutlineSidebar: View {
   var body: some View {
-    List(outlineModel.roots, children: \.children) { item in
+    List(
+      outlineModel.roots,
+      children: \.children,
+      selection: Binding(
+        get: { outlineModel.currentRow },
+        set: { outlineModel.currentRow = $0 }
+      )
+    ) { item in
       Text(item.node.name.isEmpty ? "\(item.node.zuid)" : item.node.name)
         .vaStyle(.content)
     }
